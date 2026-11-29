@@ -14,19 +14,47 @@ fixa deixa o nível final no maior dos dois — a IA pode subir o nível, nunca 
 TCC de Engenharia de Software — Católica SC. Especificação em `docs/RFC-VerifyScan-v1.1.pdf`,
 plano de execução em `docs/plano-de-execucao.md`, decisões em `docs/adr/`.
 
-> **Estado atual: fatia 9 (análise de print).** Você cola uma mensagem e recebe o nível de
-> risco, o que ela parece ser, o que fazer e os sinais encontrados. Depois das regras, uma chamada
-> ao Claude Haiku 5.5 lê a mensagem e pode subir o nível, nunca baixar; sem a IA, a resposta é a das
-> regras, com a orientação fixa do nível (ADR-0020). Sem conta, a análise fica no banco sem o texto.
-> Com conta, ela vai para o histórico por 7 dias, com a mensagem e a mesma resposta da tela
-> (ADR-0018), e em "Minha conta" dá para apagar análises, trocar a senha e excluir a conta
-> (ADR-0019). Desde a fatia 8, os links também pontuam, só pelo texto do endereço: o sistema
-> **nunca abre o link**, e a tela mostra só o domínio e o que se achou dele, nunca o link inteiro
-> (ADR-0022). Desde a fatia 9, dá para enviar um **print** da conversa (botão, Ctrl+V ou arrastar):
-> o Claude lê o texto e o que a tela mostra (contato salvo, aviso do aplicativo, primeira
-> mensagem), e a transcrição passa pelo mesmo caminho do texto. A imagem sai do navegador reduzida
-> e sem metadados e nunca é guardada; com conta, fica só o texto lido (ADR-0023). Ainda sem
-> consulta a APIs externas de reputação (Fase 4).
+> **Estado atual: em produção na Azure**, em <https://verifyscan.chilecentral.cloudapp.azure.com>.
+> Você cola uma mensagem e recebe o nível de risco, o que ela parece ser, o que fazer e os sinais
+> encontrados. Depois das regras, uma chamada ao Claude Haiku 5.5 lê a mensagem e pode subir o
+> nível, nunca baixar; sem a IA, a resposta é a das regras, com a orientação fixa do nível
+> (ADR-0020). Sem conta, a análise fica no banco sem o texto. Com conta, ela vai para o histórico
+> por 7 dias, com a mensagem e a mesma resposta da tela (ADR-0018), e em "Minha conta" dá para
+> apagar análises, trocar a senha e excluir a conta (ADR-0019).
+>
+> **Links:** pontuam pelo texto do endereço. O sistema **nunca abre o link**, e a tela mostra só o
+> domínio e o que se achou dele, nunca o link inteiro (ADR-0022). O domínio também é procurado em
+> duas listas de sites perigosos, a do Google Safe Browsing e a do VirusTotal: o que elas apontam
+> soma ao risco, não estar nelas não torna um site seguro, e o resultado avisa quando a consulta
+> não pôde ser feita (ADR-0028).
+>
+> **Print:** dá para enviar um print da conversa (botão, Ctrl+V ou arrastar). O Claude lê o texto
+> e o que a tela mostra (contato salvo, aviso do aplicativo, primeira mensagem), e a transcrição
+> passa pelo mesmo caminho do texto. A imagem sai do navegador reduzida e sem metadados e nunca é
+> guardada; com conta, fica só o texto lido (ADR-0023).
+>
+> **E-mail:** o e-mail colado é analisado como texto, pelo mesmo caminho. O cabeçalho (SPF, DKIM,
+> Reply-To) não é analisado. O que foi construído, o que mudou em relação ao RFC e o que não foi
+> medido estão em [`docs/requisitos.md`](docs/requisitos.md).
+
+---
+
+## Documentação
+
+A porta de entrada é a **[Wiki](https://github.com/WalterTheodoro/VerifyScan/wiki)**: resumo de
+cada assunto, com link para o documento completo. Os documentos ficam em `docs/`:
+
+| Documento | O que tem |
+|---|---|
+| [`requisitos.md`](docs/requisitos.md) | todos os RF e RNF do RFC: situação e evidência (arquivo, teste ou ADR) |
+| [`user-stories.md`](docs/user-stories.md) | as histórias de usuário dos três fluxos, com critérios de aceitação e testes |
+| [`arquitetura.md`](docs/arquitetura.md) | diagramas C4: contexto, contêineres e implantação na Azure |
+| [`deploy.md`](docs/deploy.md) | como publicar, voltar uma versão, restaurar um backup e ver os logs |
+| [`observabilidade.md`](docs/observabilidade.md) | logs, métricas e erros |
+| [`RFC-VerifyScan-v1.1.pdf`](docs/RFC-VerifyScan-v1.1.pdf) e [`errata-rfc-v1.1.md`](docs/errata-rfc-v1.1.md) | a especificação inicial e os 28 pontos em que o que foi construído difere dela |
+| [`adr/`](docs/adr/) | os 29 registros de decisão de arquitetura |
+| [`diario.md`](docs/diario.md) | o diário de bordo, sessão por sessão |
+| [`avaliacoes/`](docs/avaliacoes/) | relatórios de precisão e recall contra o corpus rotulado |
 
 ---
 
@@ -362,9 +390,10 @@ VerifyScan/
 │  ├─ app/
 │  │  ├─ api/          rotas finas: validam, chamam um service, devolvem schema
 │  │  ├─ services/     a regra fica aqui
-│  │  ├─ analyzers/    TextAnalyzer, URLExtractor, DomainAnalyzer, EmailAnalyzer (Fases 1, 3, 6)
+│  │  ├─ analyzers/    TextAnalyzer, URLExtractor, DomainAnalyzer (Fases 1 e 3); não há
+│  │  │                EmailAnalyzer: o e-mail colado é analisado como texto (errata, item 1)
 │  │  ├─ ocr/          o print: validação e reencode com Pillow, e a leitura pelo Claude (Fase 5)
-│  │  ├─ reputation/   URLChecker e provedores externos (Fase 4)
+│  │  ├─ reputation/   reputação de links, só pelo domínio: Google Safe Browsing e VirusTotal (ADR-0028)
 │  │  ├─ scoring/      ScoringEngine, regras.yaml, respostas.yaml (plano B) e a combinação
 │  │  ├─ formulator/   análise com o Claude: cliente, prompt, saída e limpeza (ADR-0020)
 │  │  ├─ models/       SQLAlchemy: Analise, IndicadorRisco, Usuario, SessaoUsuario (Fase 8)
@@ -378,7 +407,7 @@ VerifyScan/
 ├─ infra/              a produção na Azure: Bicep, compose.yml, Caddyfile e os scripts da VM (ADR-0029)
 ├─ .github/workflows/  ci.yml (testes e análise) e deploy.yml (publica a master na VM)
 ├─ corpus/             176 casos sintéticos rotulados, divisão fixa calibração/teste (Fase 2)
-├─ docs/               RFC, plano de execução, ADRs, diário de bordo, deploy.md e avaliacoes/ (relatórios)
+├─ docs/               RFC e errata, requisitos, user stories, arquitetura, ADRs, diário, deploy.md e avaliacoes/
 └─ docker-compose.yml  Postgres 16 e Redis 7, só para o desenvolvimento
 ```
 

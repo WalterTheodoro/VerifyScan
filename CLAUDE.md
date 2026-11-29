@@ -14,7 +14,10 @@ O coração do produto é um **pipeline heurístico próprio**. A IA **não deci
 ela lê a mensagem, sugere um nível e escreve a explicação, e uma regra fixa deixa o nível final
 no maior dos dois — ela pode subir, nunca baixar (ADR-0020).
 
-Especificação completa: `docs/RFC-VerifyScan-v1.1.pdf`. Plano de execução: `docs/plano-de-execucao.md`.
+Especificação completa: `docs/RFC-VerifyScan-v1.1.pdf`, com a errata final em
+`docs/errata-rfc-v1.1.md`. Plano de execução: `docs/plano-de-execucao.md`. Situação de cada
+requisito: `docs/requisitos.md`; user stories: `docs/user-stories.md`; diagramas C4:
+`docs/arquitetura.md`. A Wiki do GitHub resume esses documentos e é mantida à parte.
 Decisões: `docs/adr/`. Logs, métricas e erros: `docs/observabilidade.md`. Análise estática:
 SonarQube Cloud, pelo CI (ADR-0027). Produção, deploy, backup e logs da VM: `docs/deploy.md`
 (ADR-0029).
@@ -122,6 +125,10 @@ verifyscan/
 │                          #   vm/tests/, com o Docker e a Azure falsos
 ├─ docs/
 │  ├─ RFC-VerifyScan-v1.1.pdf
+│  ├─ errata-rfc-v1.1.md   # final: cada desvio do RFC, com o porquê (28 itens)
+│  ├─ requisitos.md        # matriz RF/RNF: situação e evidência; mudou requisito, muda aqui
+│  ├─ user-stories.md      # histórias dos três fluxos, com critérios e o teste de cada uma
+│  ├─ arquitetura.md       # C4 em Mermaid: contexto, contêineres e implantação na Azure
 │  ├─ plano-de-execucao.md
 │  ├─ diario.md            # log de sessões — vira capítulo da monografia
 │  ├─ deploy.md            # produção: deploy, voltar versão, backup, restauração, logs sem SSH
