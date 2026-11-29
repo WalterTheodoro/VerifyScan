@@ -3468,3 +3468,28 @@ volta, quatro acertos.
   `.test` em produção, depois do deploy do PR #36.
 - **Pendente:** publicar a Wiki; rodar a ferramenta de reputação na VM; a fatia do teste de
   carga (RNF02); o `docs/plano-de-execucao.md` ainda tem a Fase 6 do `EmailAnalyzer`.
+
+## 2026-11-29 — Cabeçalhos de segurança no Caddy
+
+Uma bateria em produção mostrou só o HSTS nas respostas, e `X-Powered-By: Next.js` e `Server:
+uvicorn` à mostra. Branch `fix/cabecalhos-seguranca`.
+
+- **O que entrou:** `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options` e
+  `Permissions-Policy` no `infra/Caddyfile`. O Caddy apaga `Server`, `X-Powered-By` e `Via` do
+  que repassa, e o Next deixou de escrever o `X-Powered-By`. Valores e motivos no adendo do
+  ADR-0029.
+- **O que deu errado:** a primeira versão punha tudo num bloco só. O teste novo mostrou que,
+  assim, o 502 que o próprio Caddy escreve saía sem nenhum cabeçalho, nem o HSTS que já levava:
+  a mudança teria piorado a resposta de erro. Viraram dois blocos. Tentei também tratar o erro à
+  mão para tirar o `Server: Caddy` do 502; a linha do 502 sumiu do log do Caddy, e desisti.
+- **Teste:** `infra/teste-ip/cabecalhos.py`, em dois passos novos do job `cadeia-de-ip`. Rodou
+  vermelho antes da mudança e verde depois, na pilha inteira, em casa, junto com os passos que
+  já existiam (IP forjado, outro IP, log do Caddy sem dado do pedido).
+- **O deploy:** conferido antes de mexer. Ele não recarrega o Caddy, recria: a cada versão o
+  volume do `Caddyfile` aponta para outra pasta. Visto em casa com duas pastas, não na VM.
+- **Conferência:** infra com `ruff`, `mypy` e 89 testes; frontend com lint e 200 testes. O
+  backend não mudou.
+- **Não verificado:** os cabeçalhos em produção depois do deploy; a bateria rodada de novo.
+- **Pendente:** a `Content-Security-Policy`, adiada de propósito para depois da apresentação
+  (risco de quebrar a tela e o envio de erros); o `Server: Caddy` no 502 e no redirecionamento
+  da porta 80; os cabeçalhos `X-Nextjs-*`, que seguem dizendo que o site é feito em Next.

@@ -241,3 +241,60 @@ parada. O endereço oficial passou a ser o da VM no README e nos documentos.
 o banco de produção pelos dados antigos), apagar os serviços do Render e o projeto do Neon
 depois de alguns dias, e a limpeza do código listada em "Depois do corte, sai", à qual se soma o
 próprio `migrar_neon.py`.
+
+## Adendo — 29/11/2026: os cabeçalhos de segurança
+
+**O que a produção devolvia.** Uma bateria de testes no site no ar mostrou só o
+`Strict-Transport-Security`. Faltavam `X-Content-Type-Options`, `Referrer-Policy`,
+`X-Frame-Options` e `Permissions-Policy`, e as respostas diziam qual programa as escreveu:
+`X-Powered-By: Next.js` nas páginas e `Server: uvicorn` no que vem do backend. Conferido com
+`curl` no mesmo dia, havia também `Via: 1.1 Caddy` em toda resposta repassada.
+
+**Decisão.** Os cabeçalhos entram no Caddy (`infra/Caddyfile`), que é a única porta do site:
+valem para página, API e erro, sem depender do frontend nem do backend.
+
+| Cabeçalho | Valor | Para quê |
+|---|---|---|
+| `X-Content-Type-Options` | `nosniff` | o navegador não troca o tipo declarado por um adivinhado |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | para outro site vai só o endereço, sem o caminho; é o padrão dos navegadores atuais, agora escrito |
+| `X-Frame-Options` | `DENY` | nenhum site exibe o nosso dentro de uma moldura |
+| `Permissions-Policy` | câmera, microfone, localização, pagamento e USB desligados | o site não usa nenhum deles; o print entra por arquivo, colar ou soltar |
+
+O Caddy apaga `Server`, `X-Powered-By` e `Via` das respostas repassadas, e o Next deixou de
+escrever o `X-Powered-By` (`poweredByHeader: false`).
+
+**Dois blocos no Caddyfile, e não um.** Um bloco que apaga cabeçalho só é aplicado na hora de
+responder, e o erro que o próprio Caddy escreve (o 502 de quando o frontend não responde) não
+passa por ele. Na primeira versão, com tudo num bloco só, o 502 saiu sem nenhum dos cabeçalhos,
+inclusive sem o HSTS que ele já levava. Quem mostrou foi o teste. Por isso os que entram ficam
+num bloco e os que saem em outro.
+
+**Opção descartada: tratar o erro à mão (`handle_errors`)** para tirar também o `Server: Caddy`
+do 502. No experimento, a linha de erro do 502 deixou de aparecer no log do Caddy. Ela é o que
+mostra por que o site caiu, e é ela que o teste do log confere (invariante 2).
+
+**Sem `Content-Security-Policy` por enquanto.** O Next escreve scripts dentro da própria página,
+e uma política que os aceite com segurança pede um código novo a cada resposta, o que muda como
+as páginas são geradas. Há ainda o envio de erros ao Sentry a conferir. Às vésperas da
+apresentação, o risco de quebrar a tela não compensa. Fica como pendência, a começar pelo modo
+que só relata (`Content-Security-Policy-Report-Only`).
+
+**Como chega à VM.** O deploy não recarrega o Caddy: ele o recria. O compose roda de dentro da
+pasta do commit (`versoes/<sha>/`), o volume do `Caddyfile` passa a apontar para a pasta nova e,
+com a origem do volume diferente, o contêiner é refeito. Conferido em casa, com duas pastas do
+mesmo projeto; a volta de versão traz o `Caddyfile` anterior do mesmo jeito.
+
+**Teste.** `infra/teste-ip/cabecalhos.py`, no job `cadeia-de-ip` do CI, contra a pilha inteira
+com o `Caddyfile` de verdade: uma página, o `/health`, uma página que não existe e o 502 do
+Caddy. Cada cabeçalho tem de sair uma vez só, com o valor esperado.
+
+**Pendente:**
+
+- a `Content-Security-Policy`;
+- `Server: Caddy` nas duas respostas que o próprio Caddy escreve: o 502 e o redirecionamento da
+  porta 80 para HTTPS;
+- os cabeçalhos `X-Nextjs-*`, que continuam saindo: tirar o `X-Powered-By` não esconde que o
+  site é feito em Next.
+
+**Não verificado:** os cabeçalhos em produção depois do deploy desta mudança, e a bateria
+rodada de novo. A recriação do Caddy foi vista em casa, não na VM.

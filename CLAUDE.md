@@ -113,9 +113,10 @@ verifyscan/
 ├─ infra/                  # a produção (ADR-0029, docs/deploy.md)
 │  ├─ main.bicep           # tudo o que existe na Azure, menos o valor dos segredos;
 │  │                       #   producao.bicepparam, cloud-init.yaml, orcamento.bicep
-│  ├─ compose.yml          # a pilha da VM; Caddyfile (HTTPS, HSTS, IP da conexão, log sem o
-│  │                       #   pedido)
-│  ├─ teste-ip/            # o teste do CI: X-Forwarded-For forjado não muda a chave da cota
+│  ├─ compose.yml          # a pilha da VM; Caddyfile (HTTPS, HSTS e os outros cabeçalhos de
+│  │                       #   segurança, IP da conexão, log sem o pedido)
+│  ├─ teste-ip/            # os testes do CI na pilha inteira: X-Forwarded-For forjado não muda
+│  │                       #   a chave da cota; toda resposta leva os cabeçalhos de segurança
 │  └─ vm/                  # o que roda DENTRO da VM, em Python só com a biblioteca padrão:
 │                          #   entrar.sh (a porta do run-command), deploy.py (com volta
 │                          #   automática), backup.py, restaurar.py, migrar_neon.py, alerta.py
