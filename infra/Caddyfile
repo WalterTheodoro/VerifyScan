@@ -30,10 +30,44 @@
 }
 
 {$ENDERECO} {
-	# HSTS: depois da primeira visita, o navegador só fala HTTPS com este endereço, por um ano,
-	# mesmo que alguém digite http://. Sem includeSubDomains (não há subdomínio nosso) e sem
-	# preload (o domínio é da Azure, não nosso).
-	header Strict-Transport-Security "max-age=31536000"
+	# Os cabeçalhos de segurança de toda resposta. Entram antes do repasse, então valem também
+	# para o erro que o próprio Caddy escreve (o 502 de quando o frontend não responde). Nem o
+	# frontend nem o backend mandam estes cabeçalhos; se um dia mandarem, sairiam repetidos, e o
+	# teste reprova. Coberto por infra/teste-ip/cabecalhos.py, que roda no CI.
+	header {
+		# HSTS: depois da primeira visita, o navegador só fala HTTPS com este endereço, por um
+		# ano, mesmo que alguém digite http://. Sem includeSubDomains (não há subdomínio nosso)
+		# e sem preload (o domínio é da Azure, não nosso).
+		Strict-Transport-Security "max-age=31536000"
+
+		# O navegador usa o tipo que o servidor declarou, sem tentar adivinhar outro pelo
+		# conteúdo.
+		X-Content-Type-Options "nosniff"
+
+		# Ao sair para outro site, o navegador conta só o endereço do nosso, sem o caminho. É o
+		# que os navegadores atuais já fazem; escrito, não depende do padrão de cada um.
+		Referrer-Policy "strict-origin-when-cross-origin"
+
+		# Nenhum site pode exibir o nosso dentro de uma moldura (clique enganado).
+		X-Frame-Options "DENY"
+
+		# O site não usa nenhum destes recursos do aparelho. O print entra por arquivo, colar ou
+		# soltar, que não pedem permissão.
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+	}
+
+	# Não dizer qual programa respondeu: `Server` vem do backend, `X-Powered-By` do frontend, e
+	# `Via` é o Caddy que acrescenta ao repassar.
+	#
+	# Em bloco à parte de propósito. Um bloco que apaga só é aplicado na hora de responder, e o
+	# erro que o próprio Caddy escreve não passa por ele: junto com os de cima, eles sumiam do
+	# 502 (medido em 29/11/2026). Pelo mesmo motivo, o 502 e o redirecionamento da porta 80
+	# ainda saem com `Server: Caddy` (pendência no ADR-0029).
+	header {
+		-Server
+		-X-Powered-By
+		-Via
+	}
 
 	reverse_proxy frontend:3000 {
 		# A cadeia de IP da cota (ADR-0024) começa aqui. O `proxy.ts` confia na entrada mais à

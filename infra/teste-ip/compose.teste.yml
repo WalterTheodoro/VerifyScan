@@ -12,11 +12,13 @@
 #   docker compose @c up -d --wait
 #   docker compose @c exec -T cliente-a python /teste/cadeia_de_ip.py forjar
 #   docker compose @c exec -T cliente-b python /teste/cadeia_de_ip.py outro-ip
+#   docker compose @c exec -T cliente-a python /teste/cabecalhos.py no-ar
 #   docker compose @c down -v
 #
 # O CI tem um passo a mais, o do log do Caddy (invariante 2): para o frontend, roda
 # `cadeia_de_ip.py provocar-erro` e confere que `docker compose logs caddy` tem a linha do 502
-# sem o IP do cliente e sem as marcas do pedido.
+# sem o IP do cliente e sem as marcas do pedido. Com o frontend ainda parado, roda
+# `cabecalhos.py sem-frontend`: o erro que o Caddy escreve também leva os cabeçalhos de segurança.
 #
 # O `-p` dá a este teste um projeto próprio: os contêineres e volumes dele não se misturam com os
 # do docker-compose.yml de desenvolvimento, e o `down -v` apaga só o que é do teste.
@@ -51,6 +53,7 @@ services:
     init: true
     volumes:
       - ./teste-ip/cadeia_de_ip.py:/teste/cadeia_de_ip.py:ro
+      - ./teste-ip/cabecalhos.py:/teste/cabecalhos.py:ro
     depends_on:
       - caddy
 
