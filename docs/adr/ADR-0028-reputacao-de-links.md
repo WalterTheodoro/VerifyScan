@@ -133,3 +133,91 @@ de rede nem do que as bases dizem no dia.
 - **Não verificado:** nenhuma chamada real às duas APIs foi feita (não há chave no ambiente de
   desenvolvimento, e teste não usa rede). Os testes de integração do cache e do contador rodam só
   no CI. A primeira chamada de verdade acontece quando as chaves forem cadastradas no Render.
+
+## Adendo — 29/11/2026: as chaves em produção e os nomes reservados
+
+**O que se viu.** As duas chaves foram gravadas no cofre e o deploy passou (run 46300912670).
+O Walter fez duas análises no site, em 29/11:
+
+- **A)** uma mensagem com `http://malware.testing.google.test/testing/malware/`, o endereço de
+  teste do Google. Saiu risco alto pelos sinais do motor, sem fator de reputação e **com** o
+  aviso de que as bases não puderam ser consultadas.
+- **B)** uma mensagem com `https://www.google.com`. Saiu **sem** o aviso.
+
+O log do backend na VM tinha uma linha só do evento `reputacao_indisponivel`, das 19:28:47 UTC,
+com `fonte: virustotal` e `motivo: http`.
+
+**Leitura.**
+
+- **O caso B é a evidência de produção de que as duas chaves valem e as duas bases respondem.**
+  `google.com` não é marca da nossa lista, então foi consultado; e o aviso só deixa de sair
+  quando as duas bases respondem (sem uma das chaves, ele sairia). É evidência de resposta, não
+  de alerta: nenhuma das duas apontou nada.
+- **No caso A, quem falhou foi o VirusTotal**, ao receber `google.test`. O motivo `http` quer
+  dizer um status que não é 200, 404 nem 429. O log não guarda o status nem o corpo: supõe-se um
+  400 de nome inválido, e isso **não foi verificado**. O 404 de domínio desconhecido já era lido
+  como "limpo", e continua.
+- **O Google respondeu e não apontou**, porque dele só vai o host, e o endereço de teste está na
+  lista com o caminho `/testing/malware/`. É a consequência "consultar só o domínio perde
+  precisão", agora observada: o endereço de teste do Google não serve para demonstrar o alerta
+  neste desenho.
+
+**Decisão.**
+
+1. **Nome reservado não é consultado.** A RFC 2606 e a RFC 6761 reservam para teste e
+   documentação os finais `.test`, `.example`, `.invalid` e `.localhost` e os domínios
+   `example.com`, `example.net` e `example.org`. Eles não existem na internet, e as bases não têm
+   o que dizer deles. Um link assim fica fora dos alvos (`reputation/reservados.py`, usado em
+   `alvos_de_reputacao`), pelo critério de sempre: o host é o nome ou termina em `.` + ele. Sem
+   alvo não há consulta, e a análise sai **sem** o aviso de indisponível: é "sem dados", não
+   falha. A lista é uma constante no código, e não uma seção do `regras.yaml`: é um padrão da
+   internet, não peso nem padrão de golpe, e mudá-la não é calibrar.
+2. **Qualquer 400 do VirusTotal continua "indisponível".** Tratar o 400 de nome inválido como
+   "sem dados" foi considerado e adiado: sem ter visto o corpo da resposta, a regra seria um
+   palpite. Fica o comportamento conservador.
+3. **O caminho continua não indo ao Google.** Enviá-lo faria o endereço de teste disparar o
+   alerta, e foi recusado: a regra de privacidade deste ADR fica como está.
+4. **Uma ferramenta fora do CI**, `backend/tools/testar_reputacao.py`: seis perguntas às duas
+   bases de verdade, pelas classes da aplicação, com um relatório sem chaves. Prova que as chaves
+   valem e que as respostas são lidas direito; não prova que um link de mensagem dispara o
+   alerta. A única chamada dela que leva caminho é a do endereço de teste do próprio Google.
+
+**Onde a ferramenta roda.** A chave do Google Safe Browsing é restrita ao IP da VM: de outra
+máquina, o Google recusa. Por isso ela roda na VM, dentro do contêiner do backend, que já tem as
+chaves no ambiente. A imagem não leva a pasta `tools/` (`backend/.dockerignore`), então o arquivo
+vai pela entrada padrão do Python do contêiner. No PowerShell, depois do deploy:
+
+```powershell
+$sha = git rev-parse origin/master
+$linhas = "#!/usr/bin/env bash", "set -euo pipefail",
+  "curl --fail --silent --show-error --proto '=https' https://raw.githubusercontent.com/WalterTheodoro/VerifyScan/$sha/backend/tools/testar_reputacao.py | docker exec -i verifyscan-producao-backend-1 python - --sem-arquivo"
+[IO.File]::WriteAllText("$env:TEMP\reputacao.sh", ($linhas -join "`n") + "`n")
+$r = az vm run-command invoke --resource-group rg-verifyscan --name vm-verifyscan --command-id RunShellScript --scripts "@$env:TEMP\reputacao.sh" -o json | Out-String | ConvertFrom-Json
+$r.value[0].message
+```
+
+Não passa pelo `entrar.sh`, que só conhece as ações de operação. Cada rodada faz três consultas
+ao VirusTotal, na mesma chave e no mesmo limite de 4 por minuto da produção, fora do contador do
+banco.
+
+**Correções ao texto acima.** Onde este ADR dá `itau.com.br.golpe.example` como exemplo de
+endereço consultado, vale o mesmo com um final de verdade: `.example` passou a ser reservado. E a
+primeira chamada real às bases não foi no Render: foi na Azure, em 29/11/2026.
+
+**Consequências.**
+
+- Uma mensagem de exemplo com link `.example`, como as do corpus, sai sem consulta e sem aviso.
+  Numa demonstração, esse link não mostra a reputação funcionando.
+- **Não há, em produção, evidência de um alerta disparado.** O alerta está coberto só pelos
+  testes, com as bases falsas. Demonstrá-lo no site pede um domínio real que as bases apontem por
+  inteiro; fica para depois, por decisão do Walter.
+- Um nome reservado dentro de outro domínio (`example.com.golpe-ficticio.com.br`) continua sendo
+  consultado: o domínio registrável é outro.
+- Os testes de reputação passaram a usar nomes como `golpe-ficticio.com.br`. A rede é falsa nos
+  testes; nenhum desses nomes é consultado de verdade.
+
+**Não verificado.** A ferramenta não rodou contra as bases reais: o ambiente de desenvolvimento
+não tem as chaves, e a do Google nem valeria fora da VM. O comando acima nunca foi executado; só
+a entrada pela entrada padrão foi conferida localmente, até a falta das chaves. O status e o
+corpo da resposta do VirusTotal a `google.test` continuam desconhecidos. E a correção ainda não
+rodou em produção: entra no deploy deste PR.

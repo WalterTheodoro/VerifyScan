@@ -220,6 +220,19 @@ questão e do que a Azure faz por padrão, não do texto da regra.
 8, e cobriria um quarto recurso de armazenamento que entrasse nesse arquivo sem criptografia. É o
 limite já descrito em "Consequências": o menor escopo é a regra no arquivo.
 
+## Triagem do PR #36: a ferramenta de reputação (29/11/2026)
+
+O Quality Gate do PR reprovou por uma condição: a nota de segurança do código novo saiu **B**,
+e o limite é A. As outras cinco passaram (cobertura do código novo em 100%, nenhum hotspot).
+Havia uma questão aberta, lida pela API pública, sem o token.
+
+| # | Regra | Onde | O que é | Classificação e justificativa | O que foi feito |
+|---|---|---|---|---|---|
+| 1 | `python:S5332` (menor) | `backend/tools/testar_reputacao.py` | `http://` no endereço de teste do Google | **Falso positivo.** O texto não é uma conexão que a ferramenta abre: vai como dado, no corpo de uma chamada HTTPS ao Google, e é o endereço de teste que o próprio Google documenta. É o mesmo caso do item 8 da primeira triagem. | Ignorada nesse arquivo. |
+
+Trocar o texto para `https://` foi considerado e recusado: a ferramenta ainda não rodou contra a
+API, e a troca poria uma suposição no lugar da forma documentada só para o analisador passar.
+
 ## Consequências
 
 - **O "ignorada nesse arquivo" vale para a regra no arquivo inteiro**, não só para a linha da
