@@ -3345,6 +3345,61 @@ Render já suspenso. Os horários são UTC.
   devia ter começado por um pedido aos dois endereços antigos, e não terminado com ele. Custou
   uma rodada a mais e meia hora em que a origem ainda aceitava escrita.
 
+## 2026-11-27 — Documentação final: errata, requisitos, user stories, C4 e Wiki
+
+Fatia só de documentos, pedida pelo Playbook. Nenhum código mudou.
+
+- **Errata fechada, com 28 itens.** Saiu o "pendente". O RFC foi relido seção por seção contra o
+  repositório (o texto foi extraído do PDF com uma ferramenta avulsa, fora do projeto), e dez
+  desvios não tinham item: a leitura do print por IA no lugar do OCR (19), o print sem a IA
+  (20), a regra "1 análise por sessão" (21), os sinais de link e a idade do domínio (22), a
+  agregação por categoria e a sétima categoria (23), o que não foi medido (24), o modelo e os
+  parâmetros da IA (25), o modelo de dados (26), contexto e contêineres (27) e os limites de uso
+  com as linhas que faltavam na tabela da LGPD (28). Os itens antigos não foram renumerados:
+  ADRs e código citam "errata 13", "item 8".
+- **A contradição do e-mail (itens 1 e 8) foi resolvida:** o RF14 passou a dizer que o e-mail
+  colado é analisado como texto, e que cabeçalho e remetente ficam fora. O motivo registrado
+  para o corte é só o de cronograma (diário de 29/08); não inventei outro. A evidência é
+  indireta, e está dito: não há teste que cole um e-mail pela API, mas o corpus tem 24 casos com
+  `canal: email`.
+- **Desvio achado só ao montar a matriz:** o RNF04 pede HTTPS "entre frontend e backend", e
+  dentro da VM esse trecho é HTTP na rede interna do Docker. O HTTPS vai do navegador ao Caddy.
+  Entrou no item 27.
+- **`docs/requisitos.md`:** RF01 a RF14 e RNF01 a RNF09, mais as regras de negócio e os KPIs.
+  Funcionais: 6 atendidos, 7 com desvio, 1 parcial. Não funcionais: 4 atendidos, 3 com desvio,
+  2 não medidos (RNF02 e RNF07). O NPS também não foi medido. A precisão está como "atendida no
+  corpus sintético, não atestada em casos reais", com a ressalva de que a medida é de 27/10
+  (regras na versão 4; hoje, 6) e de que o limite de baixo do intervalo fica abaixo de 85%.
+- **Números de produção citados na matriz**, do relatório do teste do site novo feito pelo
+  Walter em 27/11 (o arquivo fica fora do repositório): análise de texto em 4,9 s e de print em
+  6,2 s; `http://` responde 308 para `https://`; TLS 1.3; HSTS de 1 ano.
+- **`docs/user-stories.md`:** 18 histórias, com as três personas do RFC e quem mantém o sistema.
+  Só a do e-mail (US-04) não tem teste próprio.
+- **`docs/arquitetura.md`:** contexto, contêineres e implantação. A sintaxe C4 nativa do Mermaid
+  passou no analisador, mas as três imagens saíram ilegíveis: rótulo por cima de caixa e seta
+  atravessando caixa. Troquei os três por `flowchart` com as convenções do C4, como combinado, e
+  o documento diz por quê. Conferi as imagens geradas pelo `mermaid-cli` 12.2.0 (publicado em
+  02/11), instalado na pasta temporária com a data-limite de 13/11.
+- **Wiki:** dez páginas em `C:\dev\VerifyScan.wiki\`, fora do repositório. As longas são resumo
+  com link para o arquivo na `master`. A página de fluxos tem dois diagramas próprios, também
+  conferidos.
+- **Conferência:** um roteiro temporário checou que os 114 testes, os 66 caminhos e os ADRs
+  citados existem, e que os links das páginas da Wiki apontam para arquivo ou página que existe.
+  Contagem de testes do dia: 1 039 no backend sem banco (mais 106 de integração, não rodados
+  aqui), 200 no frontend e 89 nos scripts da VM.
+- **Não verificado:** como o GitHub desenha os diagramas (tema e versão do Mermaid dele), os
+  selos de CI e Deploy da Wiki e os links da Wiki, que só existem depois de publicada. A Wiki
+  ainda não foi criada no GitHub: o repositório dela nasce com a primeira página feita pelo site.
+- **Fora do escopo, anotado:** o bloco "Estado atual: fatia 9" do README está velho (diz que não
+  há consulta de reputação), e a estrutura do README ainda lista o `EmailAnalyzer`. O
+  `docs/plano-de-execucao.md` também tem a Fase 6 dele. Não mexi.
+- **Pendente:** a frase de RF06/RF08 na matriz diz "em produção depende das chaves no cofre";
+  troca-se pela evidência quando o Walter confirmar que as chaves estão ligadas. Depois, a fatia
+  do teste de carga (RNF02).
+- **Lição:** escrever a matriz achou um desvio que dez releituras da errata não tinham achado.
+  Obrigar cada requisito a apontar para um arquivo é o que mostra onde a frase e o sistema não
+  dizem a mesma coisa.
+
 ## 2026-11-29 — Reputação em produção: o aviso falso do nome reservado
 
 As chaves do Safe Browsing e do VirusTotal entraram no cofre e o deploy passou. O teste do
@@ -3387,3 +3442,29 @@ Walter no site mostrou um aviso de "bases indisponíveis" que não devia existir
   requisitos, que está na branch da documentação.
 - **Lição:** antes de escrever uma ferramenta que chama um serviço de fora, perguntar de onde
   ela vai poder chamar. A restrição de IP da chave decidia o desenho, e só apareceu depois.
+
+## 2026-11-29 — Documentação final: o fechamento
+
+A branch da documentação ficou guardada enquanto a correção da reputação (PR #36) passava. Na
+volta, quatro acertos.
+
+- **RF06 e RF08 na matriz:** saiu "em produção depende das chaves no cofre" e entrou a evidência.
+  As duas bases respondem em produção desde 29/11 (a análise com `www.google.com` saiu sem o
+  aviso). É evidência de resposta, não de alerta: a matriz diz que um alerta disparado ainda não
+  foi visto em produção. O item 15 da errata ganhou a regra do nome reservado e essa mesma
+  ressalva.
+- **README:** o bloco "Estado atual" ainda dizia "fatia 9" e "sem consulta de reputação". Agora
+  descreve o que está no ar, com links, print e e-mail. A estrutura deixou de listar o
+  `EmailAnalyzer`, que nunca existiu, e de chamar a reputação de "Fase 4".
+- **Wiki:** as páginas com acento no nome viraram `Fluxos-de-Negocio` e `Decisoes`, para o
+  endereço não depender de como o GitHub escreve o acento. O título dentro da página segue com
+  acento. A contagem de testes da página de qualidade foi para a de hoje: 1 054 sem banco.
+- **Conflito no diário:** as duas branches escreviam no fim do arquivo. Ficaram as duas entradas,
+  na ordem das datas.
+- **Conferência:** o roteiro de referências rodou de novo nos documentos e na Wiki; `git diff
+  --check` limpo e nenhum marcador de conflito.
+- **Não verificado:** o que já estava na lista da entrada de 27/11 (como o GitHub desenha os
+  diagramas, os selos e os links da Wiki depois de publicada). E a repetição do caso do link
+  `.test` em produção, depois do deploy do PR #36.
+- **Pendente:** publicar a Wiki; rodar a ferramenta de reputação na VM; a fatia do teste de
+  carga (RNF02); o `docs/plano-de-execucao.md` ainda tem a Fase 6 do `EmailAnalyzer`.
