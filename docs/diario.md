@@ -3344,3 +3344,46 @@ Render já suspenso. Os horários são UTC.
 - **Lição:** "suspendi" é uma frase sobre um painel; "não responde" é uma medida. A rodada final
   devia ter começado por um pedido aos dois endereços antigos, e não terminado com ele. Custou
   uma rodada a mais e meia hora em que a origem ainda aceitava escrita.
+
+## 2026-11-29 — Reputação em produção: o aviso falso do nome reservado
+
+As chaves do Safe Browsing e do VirusTotal entraram no cofre e o deploy passou. O teste do
+Walter no site mostrou um aviso de "bases indisponíveis" que não devia existir.
+
+- **O que se viu:** a mensagem com o endereço de teste do Google
+  (`malware.testing.google.test/testing/malware/`) saiu com o aviso e sem fator de reputação; a
+  mensagem com `www.google.com` saiu sem o aviso. O log da VM tinha uma linha:
+  `reputacao_indisponivel`, `virustotal`, `http`.
+- **A primeira hipótese estava errada.** Pensou-se no 404 do VirusTotal contado como falha. Não
+  era: o 404 já era lido como "limpo", com teste. O que falhou foi outro status, na pergunta por
+  `google.test`. Qual status, o log não diz: ele guarda só a base e o motivo.
+- **Correção:** nome reservado para teste e documentação (RFC 2606 e RFC 6761) não é mais
+  consultado. São `.test`, `.example`, `.invalid`, `.localhost`, `example.com`, `example.net` e
+  `example.org`. A lista é uma constante em `reputation/reservados.py`, e o corte é em
+  `alvos_de_reputacao`, onde o endereço oficial de marca já ficava de fora. O teste do caso
+  reproduziu a linha do log de produção antes da correção.
+- **O endereço de teste do Google não serve para nós.** Ele está na lista com o caminho, e do
+  link só vai o host (ADR-0028). Mandar o caminho foi recusado. Fica dito no adendo do ADR: não
+  há, em produção, evidência de um alerta disparado; há evidência de que as duas bases respondem.
+- **Ferramenta nova, fora do CI:** `tools/testar_reputacao.py` faz seis perguntas às bases de
+  verdade e monta um relatório sem chaves. Seis testes, com as bases falsas: o relatório não
+  leva chave nem quando a chamada falha ou a base devolve a chave no erro, e não passam de três
+  consultas ao VirusTotal.
+- **O que deu errado:** a ferramenta foi escrita para rodar na máquina de desenvolvimento, e só
+  depois se soube que ela não pode rodar ali: o ambiente local não tem as chaves, e a do Google é
+  restrita ao IP da VM. Foi refeita para rodar no contêiner de produção, pela entrada padrão,
+  porque a imagem não leva a pasta `tools/`. **Ela ainda não rodou contra as bases reais**, nem
+  aqui nem na VM.
+- **Fora deste PR, por decisão do Walter:** tratar o 400 do VirusTotal como "sem dados". Sem ver
+  o corpo da resposta, seria palpite. Qualquer 400 continua "indisponível".
+- **Testes:** os `.example` de `test_reputacao.py` viraram nomes como `golpe-ficticio.com.br`,
+  senão deixariam de ser consultados. A rede é falsa nos testes.
+- **Rodado:** `ruff` e `mypy` limpos; suíte inteira do backend, com integração, **1160**
+  passando e 1 falha esperada (eram 1145: mais 9 da reputação e 6 da ferramenta).
+- **Não verificado:** a correção em produção (entra no deploy deste PR) e o comando que roda a
+  ferramenta na VM, que nunca foi executado.
+- **Pendente:** rodar a ferramenta na VM, com o ok do Walter; decidir o 400 com o relatório
+  dela; a demonstração do alerta com um domínio real; e trocar a frase de RF06/RF08 na matriz de
+  requisitos, que está na branch da documentação.
+- **Lição:** antes de escrever uma ferramenta que chama um serviço de fora, perguntar de onde
+  ela vai poder chamar. A restrição de IP da chave decidia o desenho, e só apareceu depois.

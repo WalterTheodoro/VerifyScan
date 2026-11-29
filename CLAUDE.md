@@ -73,6 +73,10 @@ uv run python -m tools.sortear_divisao                           # divide só os
 # análise com IA contra a API real, 26 amostras sintéticas (fora do CI; usa a chave do .env)
 uv run python -m tools.testar_ia
 
+# as duas bases de reputação de verdade (fora do CI). A chave do Google só vale no IP da VM:
+# roda no contêiner de produção, pelo comando do adendo do ADR-0028
+uv run python -m tools.testar_reputacao
+
 # prints sintéticos (ADR-0023): PNGs em corpus/prints-gerados/ (ignorada pelo git), via Edge
 uv run python -m tools.gerar_prints                    # calibração (p01…p45)
 uv run python -m tools.avaliar_prints                  # leitura + análise, API real, fora do CI
@@ -141,7 +145,8 @@ verifyscan/
 │     │                    #   leitura.py (LeitorDePrint: Claude com visão, conjunto fechado; ADR-0023)
 │     ├─ reputation/       # reputação de links, só pelo domínio (ADR-0028): verificador.py (o
 │     │                    #   URLChecker: cache, cota do VirusTotal, teto de 3 s),
-│     │                    #   safe_browsing.py, virustotal.py, fatores.py; nos testes, o
+│     │                    #   safe_browsing.py, virustotal.py, fatores.py, reservados.py (nomes
+│     │                    #   das RFC 2606 e 6761, que não são consultados); nos testes, o
 │     │                    #   transporte HTTP é falso (httpx.MockTransport)
 │     ├─ scoring/          # ScoringEngine, regras.yaml, respostas.yaml (plano B), combinar()
 │     ├─ formulator/       # análise com IA: cliente, prompt, saída e limpeza (ADR-0020)
@@ -240,7 +245,8 @@ quebrar uma delas, **pare e pergunte**.
    (aviso ao golpista, conteúdo malicioso, SSRF). O DomainAnalyzer é só léxico (ADR-0022). A tela
    nunca mostra o link inteiro: só o domínio registrável, como texto. **Às bases de reputação
    vai só o domínio** (o host ao Google, o domínio registrável ao VirusTotal), de no máximo 3
-   links: nunca caminho, query nem fragmento. O que elas apontam só soma ao score; não apontar
+   links: nunca caminho, query nem fragmento. Nome reservado para teste (`.test`, `.example`,
+   `example.com`…) não é consultado nem vira aviso. O que elas apontam só soma ao score; não apontar
    não baixa nada nem vira frase de segurança. O limite do VirusTotal (4/min, 500/dia) é contado
    no banco e nunca contornado. A chave do Google vai na query: nunca em log, exceção nem Sentry.
    O aviso do Google leva "possivelmente" e a atribuição, só ao vivo (ADR-0028).
