@@ -138,8 +138,8 @@ def verificador(
     return _verificador(http, reputacao_em_memoria, relogio)
 
 
-GOLPE = Alvo(host="entrar.golpe-exemplo.example", dominio="golpe-exemplo.example")
-OUTRO = Alvo(host="outro-exemplo.example", dominio="outro-exemplo.example")
+GOLPE = Alvo(host="entrar.golpe-ficticio.com.br", dominio="golpe-ficticio.com.br")
+OUTRO = Alvo(host="outro-ficticio.com.br", dominio="outro-ficticio.com.br")
 
 
 async def _verificar_e_guardar(
@@ -252,7 +252,10 @@ async def test_virustotal_recebe_o_dominio_no_caminho_e_a_chave_no_cabecalho(
 
 
 async def test_dominio_que_o_virustotal_nao_conhece_e_limpo(http: httpx.AsyncClient) -> None:
-    assert await ClienteVirusTotal(http, CHAVE_VT, 3, LIMIARES).consultar("novo.example") == "limpo"
+    assert (
+        await ClienteVirusTotal(http, CHAVE_VT, 3, LIMIARES).consultar("novo-ficticio.com.br")
+        == "limpo"
+    )
 
 
 @pytest.mark.parametrize(
@@ -478,8 +481,12 @@ async def test_limite_por_minuto_do_virustotal(
     bases: Bases, verificador: VerificadorDeReputacao, relogio: RelogioFalso
 ) -> None:
     """Quatro por minuto: três domínios passam, os três seguintes não, e no minuto seguinte sim."""
-    primeiros = [Alvo(host=f"a{i}.example", dominio=f"a{i}.example") for i in range(3)]
-    seguintes = [Alvo(host=f"b{i}.example", dominio=f"b{i}.example") for i in range(3)]
+    primeiros = [
+        Alvo(host=f"a{i}-ficticio.com.br", dominio=f"a{i}-ficticio.com.br") for i in range(3)
+    ]
+    seguintes = [
+        Alvo(host=f"b{i}-ficticio.com.br", dominio=f"b{i}-ficticio.com.br") for i in range(3)
+    ]
 
     assert (await verificador.verificar(primeiros)).indisponivel is False
     assert (await verificador.verificar(seguintes)).indisponivel is True
@@ -547,9 +554,9 @@ def test_frases_dizem_possivelmente_e_nao_levam_o_dominio() -> None:
 def test_do_virustotal_sai_so_o_fator_mais_forte() -> None:
     reputacao = carregar_regras().reputacao
     apontamentos = [
-        Apontamento("a.example", "virustotal", "suspeito"),
-        Apontamento("b.example", "virustotal", "malicioso"),
-        Apontamento("a.example", "safe_browsing", "malicioso"),
+        Apontamento("a-ficticio.com.br", "virustotal", "suspeito"),
+        Apontamento("b-ficticio.com.br", "virustotal", "malicioso"),
+        Apontamento("a-ficticio.com.br", "safe_browsing", "malicioso"),
     ]
 
     fatores = fatores_de_reputacao(reputacao, apontamentos)
@@ -563,19 +570,19 @@ def test_do_virustotal_sai_so_o_fator_mais_forte() -> None:
 @pytest.mark.parametrize(
     "texto",
     [
-        "Oi, tudo bem? Veja em https://entrar.golpe-exemplo.example/a",
+        "Oi, tudo bem? Veja em https://entrar.golpe-ficticio.com.br/a",
         "URGENTE: sua conta será bloqueada. Faça um PIX e confirme seu CPF em "
-        "https://entrar.golpe-exemplo.example/a",
+        "https://entrar.golpe-ficticio.com.br/a",
     ],
 )
 @pytest.mark.parametrize(
     "apontamentos",
     [
-        [Apontamento("golpe-exemplo.example", "safe_browsing", "malicioso")],
-        [Apontamento("golpe-exemplo.example", "virustotal", "suspeito")],
+        [Apontamento("golpe-ficticio.com.br", "safe_browsing", "malicioso")],
+        [Apontamento("golpe-ficticio.com.br", "virustotal", "suspeito")],
         [
-            Apontamento("golpe-exemplo.example", "safe_browsing", "malicioso"),
-            Apontamento("golpe-exemplo.example", "virustotal", "malicioso"),
+            Apontamento("golpe-ficticio.com.br", "safe_browsing", "malicioso"),
+            Apontamento("golpe-ficticio.com.br", "virustotal", "malicioso"),
         ],
     ],
 )
@@ -594,15 +601,15 @@ def test_a_reputacao_so_sobe_o_nivel(texto: str, apontamentos: list[Apontamento]
 def test_dominio_limpo_nas_bases_nao_baixa_nem_muda_nada() -> None:
     """Sem apontamento, a resposta é idêntica à do motor sozinho: silêncio não é atestado."""
     servico = obter_servico_analise()
-    texto = "URGENTE: faça um PIX agora em https://entrar.golpe-exemplo.example/a"
+    texto = "URGENTE: faça um PIX agora em https://entrar.golpe-ficticio.com.br/a"
 
     assert servico.analisar(texto, []) == servico.analisar(texto)
 
 
 def test_bloco_de_links_diz_qual_base_apontou() -> None:
     servico = obter_servico_analise()
-    texto = "Veja https://entrar.golpe-exemplo.example/a e https://outro-exemplo.example"
-    apontamentos = [Apontamento("golpe-exemplo.example", "safe_browsing", "malicioso")]
+    texto = "Veja https://entrar.golpe-ficticio.com.br/a e https://outro-ficticio.com.br"
+    apontamentos = [Apontamento("golpe-ficticio.com.br", "safe_browsing", "malicioso")]
 
     golpe, outro = servico.analisar(texto, apontamentos).links
 
@@ -616,33 +623,68 @@ def test_bloco_de_links_diz_qual_base_apontou() -> None:
 
 def test_alvos_levam_so_host_e_dominio_registravel() -> None:
     servico = obter_servico_analise()
-    texto = "Veja https://entrar.golpe-exemplo.example/pasta/CAMINHO-MARCADO?token=QUERY-MARCADA#F"
+    texto = "Veja https://entrar.golpe-ficticio.com.br/pasta/CAMINHO-MARCADO?token=QUERY-MARCADA#F"
 
     assert servico.alvos_de_reputacao(texto) == [GOLPE]
 
 
 def test_no_maximo_tres_dominios_por_analise() -> None:
     servico = obter_servico_analise()
-    texto = " ".join(f"https://site{i}.example/x" for i in range(6))
+    texto = " ".join(f"https://site{i}-ficticio.com.br/x" for i in range(6))
 
     assert [alvo.host for alvo in servico.alvos_de_reputacao(texto)] == [
-        "site0.example",
-        "site1.example",
-        "site2.example",
+        "site0-ficticio.com.br",
+        "site1-ficticio.com.br",
+        "site2-ficticio.com.br",
     ]
 
 
 def test_endereco_oficial_nao_e_consultado_mas_marca_dentro_de_outro_dominio_e() -> None:
-    """`itau.com.br` e os subdomínios dele são oficiais. `itau.com.br.golpe-exemplo.example` tem o
+    """`itau.com.br` e os subdomínios dele são oficiais. `itau.com.br.golpe-ficticio.com.br` tem o
     nome da marca, mas o domínio registrável é outro: é consultado."""
     servico = obter_servico_analise()
     texto = (
         "https://www.itau.com.br/conta https://app.itau.com.br "
-        "https://itau.com.br.golpe-exemplo.example/entrar"
+        "https://itau.com.br.golpe-ficticio.com.br/entrar"
     )
 
     assert servico.alvos_de_reputacao(texto) == [
-        Alvo(host="itau.com.br.golpe-exemplo.example", dominio="golpe-exemplo.example")
+        Alvo(host="itau.com.br.golpe-ficticio.com.br", dominio="golpe-ficticio.com.br")
+    ]
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "http://malware.testing.google.test/testing/malware/",
+        "https://loja.example/oferta",
+        "https://conta.invalid",
+        "http://painel.localhost/entrar",
+        "https://example.com/pagina",
+        "https://www.example.net",
+        "https://docs.example.org/x",
+    ],
+)
+def test_nome_reservado_nao_e_consultado(link: str) -> None:
+    """Os nomes que a RFC 2606 e a RFC 6761 reservam para teste e documentação não existem na
+    internet: nenhuma base tem o que dizer deles."""
+    assert obter_servico_analise().alvos_de_reputacao(f"Veja {link}") == []
+
+
+def test_nome_que_so_parece_reservado_e_consultado() -> None:
+    """Vale o nome inteiro ou o que vem depois de um ponto. `ficticioexample.com` só termina com
+    as mesmas letras, e `example.com.golpe-ficticio.com.br` é de outro domínio. O reservado
+    também não ocupa uma das três vagas da análise."""
+    servico = obter_servico_analise()
+    texto = (
+        "https://loja.example https://ficticioexample.com "
+        "https://example.com.golpe-ficticio.com.br https://contest-ficticio.com.br"
+    )
+
+    assert [alvo.host for alvo in servico.alvos_de_reputacao(texto)] == [
+        "ficticioexample.com",
+        "example.com.golpe-ficticio.com.br",
+        "contest-ficticio.com.br",
     ]
 
 
@@ -659,7 +701,7 @@ def app_com_bases(
     return app
 
 
-LINK_MARCADO = "https://entrar.golpe-exemplo.example/pasta/CAMINHO-MARCADO?token=QUERY-MARCADA#FRAG"
+LINK_MARCADO = "https://entrar.golpe-ficticio.com.br/pasta/CAMINHO-MARCADO?token=QUERY-MARCADA#FRAG"
 
 
 async def test_caminho_query_e_fragmento_nunca_saem_na_requisicao(
@@ -674,7 +716,7 @@ async def test_caminho_query_e_fragmento_nunca_saem_na_requisicao(
     for marca in ("CAMINHO-MARCADO", "QUERY-MARCADA", "FRAG", "pasta", "token", "Olha isto"):
         assert marca not in saiu
     # O VirusTotal recebe o domínio registrável, sem o subdomínio.
-    assert bases.do_virustotal()[0].url.path == "/api/v3/domains/golpe-exemplo.example"
+    assert bases.do_virustotal()[0].url.path == "/api/v3/domains/golpe-ficticio.com.br"
     assert "entrar." not in str(bases.do_virustotal()[0].url)
 
 
@@ -686,9 +728,9 @@ async def test_api_soma_o_fator_e_sobe_o_nivel(
     bases.google_aponta = {GOLPE.host: 300}
     bases.virustotal = {GOLPE.dominio: (4, 0)}
     # Outro domínio no texto: o VirusTotal "limpo" de antes ficou no cache por 24 h.
-    texto = texto.replace("golpe-exemplo", "golpe-exemplo2")
-    bases.google_aponta = {"entrar.golpe-exemplo2.example": 300}
-    bases.virustotal = {"golpe-exemplo2.example": (4, 0)}
+    texto = texto.replace("golpe-ficticio", "golpe-ficticio2")
+    bases.google_aponta = {"entrar.golpe-ficticio2.com.br": 300}
+    bases.virustotal = {"golpe-ficticio2.com.br": (4, 0)}
 
     corpo = (await cliente.post("/api/analises", json={"texto": texto})).json()
 
@@ -701,7 +743,7 @@ async def test_api_soma_o_fator_e_sobe_o_nivel(
         "reputacao_safe_browsing",
         "reputacao_virustotal_malicioso",
     ]
-    assert "golpe-exemplo2" not in json.dumps(de_reputacao)
+    assert "golpe-ficticio2" not in json.dumps(de_reputacao)
     assert corpo["links"][0]["apontado_por"] == ["safe_browsing", "virustotal"]
     assert corpo["verificacao_externa_indisponivel"] is False
 
@@ -731,6 +773,23 @@ async def test_api_com_as_bases_fora_responde_igual_e_avisa(
     assert resposta.status_code == 200
     assert corpo["verificacao_externa_indisponivel"] is True
     assert [f for f in corpo["fatores"] if f["tipo"] == "reputacao"] == []
+
+
+async def test_api_com_link_de_nome_reservado_nao_consulta_nem_avisa(
+    app_com_bases: FastAPI, cliente: AsyncClient, bases: Bases
+) -> None:
+    """O caso de produção de 29/11/2026: o VirusTotal recusou `google.test`, e a análise saiu
+    dizendo que as bases estavam fora. Nome reservado é "sem dados", não é falha."""
+    bases.virustotal_responde = lambda _: httpx.Response(400)
+    texto = (
+        "Seu pacote foi taxado, regularize em http://malware.testing.google.test/testing/malware/"
+    )
+
+    corpo = (await cliente.post("/api/analises", json={"texto": texto})).json()
+
+    assert bases.requisicoes == []
+    assert corpo["verificacao_externa_indisponivel"] is False
+    assert [link["dominio"] for link in corpo["links"]] == ["google.test"]
 
 
 async def test_sem_chave_configurada_a_flag_e_verdadeira_so_quando_ha_link(
@@ -765,7 +824,9 @@ async def test_chave_nunca_aparece_no_log(
 
     for falha in (lambda _: httpx.Response(500), lambda _: httpx.Response(429), estoura):
         bases.google_responde = bases.virustotal_responde = falha  # type: ignore[assignment]
-        await verificador.verificar([Alvo(host=f"h{id(falha)}.example", dominio="d.example")])
+        await verificador.verificar(
+            [Alvo(host=f"h{id(falha)}-ficticio.com.br", dominio="d-ficticio.com.br")]
+        )
     bases.google_responde = bases.virustotal_responde = None
     await verificador.verificar([GOLPE])
 
@@ -773,7 +834,7 @@ async def test_chave_nunca_aparece_no_log(
     assert caplog.records, "o teste precisa ter capturado algum log"
     assert CHAVE_GOOGLE not in saida
     assert CHAVE_VT not in saida
-    assert "golpe-exemplo" not in saida
+    assert "golpe-ficticio" not in saida
 
 
 def test_log_do_cliente_http_fica_desligado() -> None:
@@ -845,8 +906,8 @@ async def test_metricas_contam_por_base_e_resultado_sem_o_dominio(
     )
     assert [d - a for d, a in zip(depois, antes, strict=True)] == [1, 1, 1, 1]
     texto = exposicao().decode()
-    assert "golpe-exemplo" not in texto
-    assert "outro-exemplo" not in texto
+    assert "golpe-ficticio" not in texto
+    assert "outro-ficticio" not in texto
 
 
 # ── Histórico e configuração ─────────────────────────────────────────────────────────────────

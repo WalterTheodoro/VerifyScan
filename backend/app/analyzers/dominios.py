@@ -22,6 +22,7 @@ from publicsuffixlist import PublicSuffixList
 from pydantic import BaseModel, ConfigDict
 
 from app.analyzers.urls import URLExtraida
+from app.reputation.reservados import e_reservado
 from app.reputation.tipos import Alvo
 from app.schemas.analise import CategoriaFator, Fator, LinkDaMensagem
 from app.scoring.descricoes import ValoresDescricao
@@ -101,12 +102,17 @@ class DomainAnalyzer:
 
         Endereço oficial de uma marca fica de fora, para não gastar consulta com ele. Vale o
         mesmo critério do resto do analisador: o host É o domínio oficial ou termina em
-        `.` + ele. `itau.com.br.golpe.example` não é oficial, e é consultado.
+        `.` + ele. `itau.com.br.golpe-ficticio.com.br` não é oficial, e é consultado.
+
+        Nome reservado para teste e documentação (`.test`, `.example`, `example.com`…) também
+        fica de fora: não existe na internet, e as bases não têm o que dizer dele.
         """
         alvos: dict[str, Alvo] = {}
         for url in urls:
             if len(alvos) == maximo:
                 break
+            if e_reservado(url.host):
+                continue
             avaliacao = self.avaliar(url)
             if avaliacao.oficial_de is None and url.host not in alvos:
                 alvos[url.host] = Alvo(
