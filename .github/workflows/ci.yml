@@ -181,11 +181,16 @@ jobs:
         # Depois do passo acima, nesta ordem: o primeiro cliente já esgotou o limite do IP dele.
         run: docker compose exec -T cliente-b python /teste/cadeia_de_ip.py outro-ip
 
+      - name: Toda resposta leva os cabeçalhos de segurança
+        # Numa página, numa resposta do backend e numa página que não existe: os cabeçalhos do
+        # Caddyfile estão lá, e Server, X-Powered-By e Via não estão.
+        run: docker compose exec -T cliente-a python /teste/cabecalhos.py no-ar
+
       - name: O log do Caddy não leva IP, query nem cabeçalho do pedido
         # Invariante 2. Sem o frontend, o Caddy responde 502 e grava uma linha de erro: ela tem
         # de existir (senão o teste não viu o caso) e não pode trazer o IP do cliente nem as
-        # marcas que o pedido levou na query, no cookie e no X-Forwarded-For. Por último, porque
-        # para o frontend.
+        # marcas que o pedido levou na query, no cookie e no X-Forwarded-For. Depois dos passos
+        # que precisam do frontend, porque o para.
         run: |
           docker compose stop frontend
           docker compose exec -T cliente-a python /teste/cadeia_de_ip.py provocar-erro
@@ -196,6 +201,10 @@ jobs:
             echo "FALHOU: o log do Caddy tem dado do pedido."
             exit 1
           fi
+
+      - name: O erro do Caddy também leva os cabeçalhos de segurança
+        # Com o frontend ainda parado: o 502 é escrito pelo próprio Caddy, sem passar pelo Next.
+        run: docker compose exec -T cliente-a python /teste/cabecalhos.py sem-frontend
 
       - name: Logs, se falhou
         if: failure()

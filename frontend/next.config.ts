@@ -44,6 +44,10 @@ const nextConfig: NextConfig = {
   // aninhado competiria com o arquivo de contexto do projeto, que é o da raiz do monorepo.
   agentRules: false,
 
+  // Sem o cabeçalho `X-Powered-By: Next.js` nas respostas. O Caddy também o apaga
+  // (infra/Caddyfile); aqui ele nem chega a ser escrito.
+  poweredByHeader: false,
+
   // Só no build da imagem (frontend/Dockerfile, ADR-0029): gera `.next/standalone`, que roda com
   // `node server.js` sem o node_modules inteiro. Fora dela fica desligado: no Windows a cópia
   // exige symlink com privilégio, e o `npm start` não serve essa saída.
