@@ -3536,3 +3536,8 @@ Branch `chore/melhorias-finais`. Três itens pequenos, um commit cada.
   `v8.5.x` do Sonar, quando passarem dos 14 dias; a Wiki, que eu não conferi e pode ainda dizer
   que o RNF02 não foi medido; o `docs/plano-de-execucao.md` previa Locust ou k6 com as bases
   mockadas, e a medição saiu com o `httpx` que já estava no projeto e com as bases ausentes.
+- **Sonar no PR #39:** o CI passou inteiro e o Quality Gate reprovou, com a confiabilidade do
+  código novo em C. Era uma questão só, `python:S7487`, no `poll()` que a ferramenta de carga
+  faz dentro de uma função `async`. Falso positivo: o `poll()` não espera. Triagem `a18` no
+  `sonar-project.properties`, com a linha no ADR-0027; a ferramenta não mudou, para continuar
+  sendo a que mediu. Não verificado: o Quality Gate verde depois do push.
