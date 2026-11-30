@@ -140,6 +140,13 @@ const HORA = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
 });
 
+const HORA_COM_SEGUNDOS = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 /** "01/10/2026" */
 export function formatarData(iso: string): string {
   return DATA.format(new Date(iso));
@@ -149,4 +156,11 @@ export function formatarData(iso: string): string {
 export function formatarDataHora(iso: string): string {
   const data = new Date(iso);
   return `${DATA.format(data)} às ${HORA.format(data)}`;
+}
+
+/** "01/10/2026 às 14:32:07". Para o nome acessível do botão de apagar: duas análises do mesmo
+ *  minuto teriam o mesmo nome só com a hora e o minuto. */
+export function formatarDataHoraComSegundos(iso: string): string {
+  const data = new Date(iso);
+  return `${DATA.format(data)} às ${HORA_COM_SEGUNDOS.format(data)}`;
 }
