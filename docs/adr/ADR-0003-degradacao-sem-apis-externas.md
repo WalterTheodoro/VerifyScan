@@ -48,3 +48,31 @@ Medição na Fase 9 em duas execuções, ambas para a monografia, lado a lado:
   requisito, e não de nota de rodapé.
 - Custo de errar, registrado: sem a reinterpretação, o teste de carga da Fase 9 mede a cota da
   VirusTotal e reprova o sistema por um limite que não é dele.
+
+## Adendo — 2026-11-29 (a medição que foi feita)
+
+Das duas medições previstas acima, **só a primeira foi feita**, e com duas diferenças:
+
+- **Bases ausentes, e não mockadas.** O servidor medido sobe sem as chaves do Safe Browsing e
+  do VirusTotal. Sem chave, a base não é consultada e a resposta leva
+  `verificacao_externa_indisponivel` (ADR-0028). Não é o mesmo que um mock: sem chave, a análise
+  também não lê nem grava o cache de reputação e não mexe no contador do VirusTotal, que ficam
+  no Postgres. Esse trabalho de banco e a espera por uma base de verdade ficaram fora da medida.
+- **IA desligada.** Em agosto a IA só reescrevia o resultado; desde o ADR-0020 ela lê a
+  mensagem e tem cota diária e teto de gasto (ADR-0024). Ela também é API externa com cota, e
+  ficou fora pelo mesmo motivo do VirusTotal.
+
+**A segunda medição, com os provedores reais ligados, não foi feita**, por decisão de
+29/11/2026: o teste de carga não chama a Anthropic nem as bases de reputação. Com 100 usuários
+ela esbarraria logo no limite do VirusTotal (4 consultas por minuto) e na cota diária da IA, e o
+número mediria esses limites.
+
+**O critério de "sem degradação"**, que este ADR não definia, foi fixado antes de medir: com 100
+usuários simultâneos, 100% das respostas com status 200, 100% das análises registradas no banco
+e p95 abaixo de 30 s (RNF01). O registro entra no critério porque a falha dele é descartada em
+silêncio (ADR-0012): a resposta sai 200 mesmo sem a linha no banco.
+
+**Resultado**, em máquina local: 2 000 de 2 000 com 200, 2 000 registradas, p95 de 775 ms (14 ms
+com 1 usuário). Relatório em `docs/avaliacoes/2026-11-29-carga.md`; ferramenta em
+`backend/tools/teste_de_carga.py`, fora do CI. A VM de produção não foi medida, e por isso o
+RNF02 fica como parcial em `docs/requisitos.md`.

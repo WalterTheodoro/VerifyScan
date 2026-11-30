@@ -37,7 +37,7 @@
 | 21 | §2.5 (regras de negócio) | "1 análise por sessão" → análise livre, com cota diária de IA e teto de gasto | fatia 10 |
 | 22 | §5.4.3, §5.4.7, §3.2 e §6 (R-07) | sinais de link só pelo endereço; sem idade do domínio; o link nunca é aberto | Fase 3 |
 | 23 | §5.4.1 e §5.4.7 | cada categoria pontua uma vez; sétima categoria de texto | Fases 1 e 7 |
-| 24 | §1.6 e §2.4 (RNF02), §6 (R-05) | 100 usuários simultâneos e NPS: **não medidos** | fechamento |
+| 24 | §1.6 e §2.4 (RNF02), §6 (R-05) | 100 usuários simultâneos: medidos só em máquina local, sem a IA; NPS: **não medido** | fechamento |
 | 25 | §5.6 | modelo em uso, sem temperatura, sem nova tentativa | Fase 7 |
 | 26 | §5.5 (modelo de dados) | entidades e campos que o RFC não previa | fechamento |
 | 27 | §5.1, §5.3, §5.6 e §2.4 (RNF04) | contexto e contêineres como foram construídos; até onde vai o HTTPS | fatia 15 |
@@ -449,15 +449,24 @@ golpe, e 61 pontos o põem em ALTO sozinho, antes de a IA ser chamada (ADR-0020)
 
 ### 24 — §1.6 e §2.4 (RNF02), §6 (R-05), o que não foi medido
 
-O RNF02 e os dois KPIs abaixo continuam no texto, e ficam declarados como **não medidos**:
+O RNF02 e os dois KPIs abaixo continuam no texto, com o que foi e o que não foi medido:
 
-> - **100 usuários simultâneos sem degradação** (RNF02 e KPI): não há teste de carga no
->   repositório. O risco R-05 previa "testes de carga antes da entrega final".
-> - **NPS acima de 40**: não houve pesquisa com usuários.
+> - **100 usuários simultâneos sem degradação** (RNF02 e KPI): **medido só em máquina local, com
+>   a IA desligada e sem as bases de reputação.** A VM de produção não foi medida. O risco R-05
+>   previa "testes de carga antes da entrega final".
+> - **NPS acima de 40**: **não medido.** Não houve pesquisa com usuários.
 
 **Por quê:** afirmar um número que ninguém mediu seria pior do que dizer que falta. O que existe
-a favor do RNF02 é o desenho: as chamadas externas são assíncronas e têm teto de tempo, e o
+a favor do RNF02 no desenho: as chamadas externas são assíncronas e têm teto de tempo, e o
 cálculo da senha tem um limite de execuções simultâneas. Isso é argumento, não é medida.
+
+**Atualização de 29/11/2026.** Este item foi fechado, em 27/11, dizendo que não havia teste de
+carga no repositório. Agora há uma medição local, feita por `backend/tools/teste_de_carga.py`,
+com o relatório em [`avaliacoes/2026-11-29-carga.md`](avaliacoes/2026-11-29-carga.md): 100
+usuários simultâneos, 2 000 análises de texto, todas com resposta 200 e todas registradas no
+banco, p95 de 775 ms. O critério de "sem degradação" foi fixado antes de medir. O número é de
+um notebook, com a IA desligada e sem as bases: não diz o que a VM de produção aguenta. Por isso
+o RNF02 passa a **parcial** na matriz, e não a atendido.
 
 ### 25 — §5.6, modelo e parâmetros da chamada à IA
 
