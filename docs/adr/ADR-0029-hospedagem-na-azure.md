@@ -366,3 +366,54 @@ Os dois roteiros da conferência não foram versionados: eram de uso único.
 
 **Pendente:** a política que bloqueia, com os scripts marcados; e decidir, nesse dia, se os
 relatórios passam a ser coletados.
+
+## Adendo — 30/11/2026: as métricas, lidas de dentro da VM
+
+Fecha a pendência das consequências ("`/metrics` deixou de ser alcançável de fora. … Consultar
+as métricas na VM fica pendente").
+
+**Decisão.** O `/metrics` continua fechado para a internet. Uma ação nova do run-command,
+`metricas`, lê as métricas de dentro da VM:
+
+1. `infra/vm/metricas.py` roda na VM e manda um roteiro, pela entrada padrão, para o Python do
+   contêiner do backend (`docker exec -i … python -I -`);
+2. o roteiro, `infra/vm/ler_metricas.py`, roda lá dentro: lê o `METRICS_TOKEN` do ambiente do
+   contêiner, pede `127.0.0.1:8000/metrics` e devolve uma palavra (`METRICAS_OK`,
+   `METRICAS_DESLIGADAS` ou `METRICAS_FALHOU`) e, se deu certo, o corpo;
+3. a VM filtra, corta no que cabe e imprime.
+
+**Por que o roteiro roda dentro do contêiner.** É onde o token já está. Lido na VM, ele teria de
+sair do arquivo de ambiente do deploy e entrar num comando ou numa variável; assim ele não passa
+pela linha de comando (que aparece na lista de processos), pelo script da VM nem pela saída. De
+um erro ao pedir sai só o tipo, nunca a mensagem, que poderia citar o pedido.
+
+**Opções descartadas:**
+
+- **abrir o `/metrics` no Caddy, com o token:** reabre na internet uma porta que a mudança para a
+  VM fechou. O volume de uso e o gasto do dia voltariam a ter o token como única proteção;
+- **`curl` na VM com o token lido do arquivo de ambiente:** o token passaria pela linha de
+  comando, e a porta do backend não é publicada nem na própria VM.
+
+**A saída vem resumida,** porque o run-command devolve só os últimos 4 KB e o `/metrics` inteiro
+passa disso com uma análise só (medido: 4 635 bytes). Sem filtro, saem as métricas `verifyscan_`,
+sem as faixas dos histogramas; com um texto, toda linha que o contém. A hora de criação de cada
+série (`_created`) nunca sai. A última linha diz o resultado e quantas linhas ficaram de fora.
+
+**Consequências:**
+
+- sem o `METRICS-TOKEN` no cofre a ação responde `METRICAS_DESLIGADAS`; preenchido, vale a partir
+  do deploy seguinte;
+- os contadores vivem na memória do backend e zeram a cada deploy: a ação mostra o que aconteceu
+  desde a última subida, não um histórico;
+- a saída mostra o volume de uso e o gasto do dia. Nenhum workflow chama a ação, porque o log do
+  Actions é público; quem roda é o Walter, pelo `az`;
+- continua sem painel e sem coleta: é uma leitura a pedido.
+
+**Testes.** `infra/vm/tests/test_metricas.py`, com o Docker e o backend falsos e um token
+marcado: ele não aparece no comando, na saída nem na falha, mesmo quando a mensagem do erro o
+cita. Em casa, a ação rodou de verdade contra o backend da pilha do CI (só o nome do contêiner
+trocado): sem token, `METRICAS_DESLIGADAS`; com um token de mentira e três análises, as contagens
+certas, com e sem filtro, e o `/metrics` pedido de fora, pelo Caddy, respondeu 404.
+
+**Não verificado:** a ação na VM de produção, pelo run-command de verdade. Depende de o
+`METRICS-TOKEN` estar no cofre, o que não foi conferido (os valores do cofre não são lidos).

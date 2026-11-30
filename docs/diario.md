@@ -3625,3 +3625,43 @@ Segundo dos seis itens finais. Branch `feat/csp-so-relatorio`.
   cabeçalhos e não mudou.
 - **Pendente:** a política que bloqueia; os outros quatro itens (`/metrics` pela VM, aviso do
   Sentry, várias fotos por análise e o `Server: Caddy` do 502); o `npm audit`, em 01/12.
+
+## 2026-11-30 — As métricas, lidas de dentro da VM
+
+Terceiro dos seis itens finais. Branch `feat/metricas-pela-vm`. Fecha a pendência do ADR-0029:
+desde a mudança para a VM, o `/metrics` não era alcançável de lugar nenhum.
+
+- **O que entrou:** a ação `metricas` do run-command (`Na-VM metricas`, com um texto opcional
+  como filtro). O `/metrics` continua fechado para a internet.
+- **Em duas metades:** `infra/vm/metricas.py` roda na VM e manda o `infra/vm/ler_metricas.py`,
+  pela entrada padrão, para o Python do contêiner do backend. É lá que o token está, no ambiente
+  do processo. Assim ele não passa pela linha de comando, pelo script da VM nem pela saída.
+- **Por que não um `curl` na VM:** o token teria de sair do arquivo de ambiente do deploy e
+  entrar no comando, e a porta do backend não é publicada nem na própria VM.
+- **A saída é resumida:** o `/metrics` inteiro passa dos 4 KB do run-command com uma análise só
+  (4 635 bytes, medido). Sem filtro, só as métricas `verifyscan_`, sem as faixas dos histogramas;
+  com texto, toda linha que o contém. A última linha diz o resultado.
+- **Teste antes do código:** `infra/vm/tests/test_metricas.py`, 20 testes, vermelho na importação
+  dos dois módulos que não existiam. Um token marcado não pode aparecer no comando, na saída nem
+  na falha, mesmo quando a mensagem do erro o cita.
+- **Na pilha do CI, em casa, contra o backend de verdade** (só o nome do contêiner trocado): sem
+  token, `METRICAS_DESLIGADAS`; com um token de mentira e três análises, as contagens certas; o
+  `/metrics` pedido de fora, pelo Caddy, 404.
+- **O que a conferência mudou:** com o filtro `http_requisicoes`, metade das linhas era a hora de
+  criação de cada série (`_created`), que os testes só tiravam da visão sem filtro. Passou a não
+  sair nunca, com teste novo, vermelho antes.
+- **O que deu errado:** os primeiros pedidos de análise para gerar números saíram do PowerShell
+  com o JSON quebrado pelas aspas e nenhum chegou; a ação mostrou só os dois valores zerados, e
+  foi isso que denunciou. Refeitos por um roteiro em Python.
+- **Conferência:** infra com `ruff`, `mypy --strict` e 109 testes; backend com `ruff`, `mypy` e
+  1 184 testes, com os de integração; frontend com lint e 204 testes. O `entrar.sh` passou no
+  `bash -n` e continua recusando ação desconhecida. Nem o backend nem o frontend mudaram.
+- **Não verificado:** a ação na VM de produção. Depende de o `METRICS-TOKEN` estar no cofre, o
+  que eu não conferi: os valores do cofre não são lidos por mim.
+- **Limite que fica:** os contadores vivem na memória do backend e zeram a cada deploy. A ação
+  mostra o que aconteceu desde a última subida. Continua sem painel e sem coleta.
+- **Documentos:** `docs/deploy.md` (seção nova, "Ver as métricas"), `docs/observabilidade.md`,
+  adendo no ADR-0029 e a lista de `infra/vm/` no `CLAUDE.md`. Na Wiki, `Observabilidade.md` e
+  `Deploy.md`, a publicar no fim.
+- **Pendente:** os outros três itens (aviso do Sentry, várias fotos por análise e o
+  `Server: Caddy` do 502); o `npm audit`, em 01/12.

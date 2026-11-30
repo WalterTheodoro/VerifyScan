@@ -126,7 +126,9 @@ verifyscan/
 │  └─ vm/                  # o que roda DENTRO da VM, em Python só com a biblioteca padrão:
 │                          #   entrar.sh (a porta do run-command), deploy.py (com volta
 │                          #   automática), backup.py, restaurar.py, migrar_neon.py, alerta.py
-│                          #   (falha do backup → Sentry), logs.py, contagem.py (linhas por
+│                          #   (falha do backup → Sentry), logs.py, metricas.py (lê o /metrics
+│                          #   por dentro, resumido) e ler_metricas.py (o roteiro que roda no
+│                          #   contêiner do backend, onde o token mora), contagem.py (linhas por
 │                          #   tabela, na migração e na restauração), azure.py (cofre e blobs
 │                          #   com a identidade da VM), systemd/ (backup diário); testes em
 │                          #   vm/tests/, com o Docker e a Azure falsos

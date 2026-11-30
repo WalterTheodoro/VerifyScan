@@ -74,6 +74,7 @@ Depois disso, cada ação é uma linha:
 | Comando | O que faz |
 |---|---|
 | `Na-VM logs backend` | as últimas linhas do log de um serviço |
+| `Na-VM metricas` | as métricas do backend, lidas de dentro da VM |
 | `Na-VM backup` | faz um backup agora |
 | `Na-VM restaurar` | restaura o backup mais recente (**apaga o banco atual**) |
 | `Na-VM migrar_neon` | copiava os dados do Neon para a VM; sem o segredo temporário, recusa |
@@ -107,6 +108,34 @@ requisição, use o `X-Request-ID` dela como filtro
 Os logs levam só metadado. O do Caddy não tem log de acesso; a linha de erro sai sem o pedido, e
 as da emissão do certificado, sem o endereço de quem conectou (o emissor). O que foi conferido é
 que não sai dado de visitante, e não que nunca apareça endereço nenhum.
+
+## Ver as métricas
+
+De fora, o `/metrics` não existe: o backend não é público, e o Caddy só repassa o que o frontend
+atende. A leitura é feita de dentro da VM:
+
+```powershell
+Na-VM metricas                        # as métricas do VerifyScan, resumidas
+Na-VM metricas http_requisicoes       # toda linha com esse texto (aqui, as de HTTP)
+Na-VM metricas duracao_segundos       # as faixas de tempo dos histogramas
+```
+
+- **Sem o texto**, saem só as métricas `verifyscan_`, sem as faixas dos histogramas: o `/metrics`
+  inteiro não cabe nos 4 KB do run-command. **Com o texto**, sai toda linha que o contém.
+- **A última linha diz o resultado:** `METRICAS_OK: N linhas.`, ou `N de M linhas` quando não
+  coube tudo (aí, filtre com um texto mais específico).
+- **`METRICAS_DESLIGADAS`:** o backend está sem o token. Preencha o `METRICS-TOKEN` no cofre
+  (32 caracteres ou mais, veja [Segredos](#segredos)) e faça um deploy: é o deploy que leva os
+  valores do cofre ao backend.
+- **O token não sai do contêiner do backend.** Quem pede as métricas é um roteiro que a VM manda
+  rodar lá dentro (`infra/vm/ler_metricas.py`), onde o token já está. Ele não passa pela linha de
+  comando, pelo script da VM nem pela saída.
+- **Os contadores zeram a cada deploy e a cada reinício:** vivem na memória do backend. O gasto
+  com a IA, que precisa ser exato, fica no banco.
+
+O que cada métrica responde está em [observabilidade](observabilidade.md#métricas). As métricas
+mostram o volume de uso e o gasto do dia: não rode esta ação num workflow, porque o log do Actions
+é público.
 
 ## Backup
 
