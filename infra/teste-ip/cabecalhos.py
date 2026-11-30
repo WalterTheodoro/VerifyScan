@@ -4,7 +4,9 @@ Roda DENTRO de um contêiner cliente, na rede do compose, contra a pilha de verd
 `Caddyfile` de produção. O que ele confere em cada resposta:
 
 - os cabeçalhos de segurança estão lá, uma vez só e com o valor esperado;
-- os que dizem qual programa respondeu (`Server`, `X-Powered-By`, `Via`) não estão.
+- os que dizem qual programa respondeu (`Server`, `X-Powered-By`, `Via`) não estão;
+- a política de conteúdo sai só no modo que relata (`Content-Security-Policy-Report-Only`). A que
+  bloqueia (`Content-Security-Policy`) não pode sair: ligada por engano, quebraria a tela.
 
 Duas partes, porque a segunda precisa do frontend parado:
 
@@ -39,10 +41,17 @@ EXIGIDOS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "X-Frame-Options": "DENY",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Content-Security-Policy-Report-Only": (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; "
+        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    ),
 }
-PROIBIDOS = ("Server", "X-Powered-By", "Via")
+# A política que bloqueia fica proibida enquanto a de cima estiver só relatando (ADR-0029).
+POLITICA_QUE_BLOQUEIA = "Content-Security-Policy"
+PROIBIDOS = ("Server", "X-Powered-By", "Via", POLITICA_QUE_BLOQUEIA)
 # No erro escrito pelo próprio Caddy, o `Server: Caddy` ainda sai (docstring, parte 2).
-PROIBIDOS_NO_ERRO_DO_CADDY = ("X-Powered-By", "Via")
+PROIBIDOS_NO_ERRO_DO_CADDY = ("X-Powered-By", "Via", POLITICA_QUE_BLOQUEIA)
 
 OK = 200
 NAO_ENCONTRADA = 404

@@ -54,6 +54,26 @@
 		# O site não usa nenhum destes recursos do aparelho. O print entra por arquivo, colar ou
 		# soltar, que não pedem permissão.
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+
+		# Política de conteúdo, só no modo que RELATA: o navegador não bloqueia nada, e escreve
+		# no console dele o que a política bloquearia. Serve para conferir a política nas telas
+		# de verdade antes de um dia ligar a que bloqueia. Sem endereço de relatório: o aviso
+		# fica no console de quem abriu a página, e nada do visitante sai para terceiros
+		# (ADR-0029, adendo de 30/11/2026).
+		#
+		# O que ela aceita, e por quê:
+		# - tudo só do nosso endereço ('self'): não há script, fonte nem imagem de terceiros, e o
+		#   envio de erros ao Sentry passa pelo nosso servidor (/monitoramento);
+		# - script e estilo escritos dentro da página ('unsafe-inline'): o Next escreve os dois.
+		#   É o ponto fraco desta política; aceitar só os scripts marcados pede um código novo a
+		#   cada resposta, o que muda como as páginas são geradas;
+		# - imagem em blob: (a miniatura do print, criada no navegador) e em data: (desenhos
+		#   embutidos no CSS);
+		# - nenhum plugin, nenhuma moldura, formulário só para o próprio site.
+		#
+		# NUNCA trocar o nome para Content-Security-Policy sem refazer a conferência: aí ela
+		# bloqueia. O teste reprova se esse cabeçalho aparecer (infra/teste-ip/cabecalhos.py).
+		Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 
 	# Não dizer qual programa respondeu: `Server` vem do backend, `X-Powered-By` do frontend, e
