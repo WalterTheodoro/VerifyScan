@@ -97,7 +97,7 @@ async def _ler_corpo_limitado(request: Request, limite: int) -> bytes:
             )
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
-            "description": "A cota de prints de hoje acabou. `detail` manda colar o texto."
+            "description": "As análises com IA de hoje acabaram. `detail` manda colar o texto."
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "description": "A IA está desligada, ou a cota não pôde ser conferida."

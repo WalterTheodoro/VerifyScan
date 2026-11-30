@@ -55,8 +55,8 @@ automatizado", com a evidência que existe.
 
 | Regra (RFC) | Situação | Evidência |
 |---|---|---|
-| Não autenticados: até 1 análise por sessão | **Atendido com desvio** (errata 21) | Análise livre; o limite é a cota diária de IA. `backend/tests/test_api_analise_cota.py::test_texto_sem_conta_tem_5_com_ia_e_depois_so_o_motor_com_o_aviso` e `::test_cada_ip_tem_a_propria_cota`. ADR-0024 |
-| Autenticados: análises ilimitadas e histórico | **Atendido com desvio** (errata 21) | Cota de IA maior (25 por dia) e histórico. `backend/tests/test_api_analise_cota.py::test_conta_e_visitante_no_mesmo_ip_tem_cotas_separadas`, `backend/tests/test_historico.py` |
+| Não autenticados: até 1 análise por sessão | **Atendido com desvio** (errata 21) | Análise livre; o limite é a cota diária de IA. `backend/tests/test_api_analise_cota.py::test_texto_sem_conta_tem_3_com_ia_e_depois_so_o_motor_com_o_aviso` e `::test_cada_ip_tem_a_propria_cota`. ADR-0024 |
+| Autenticados: análises ilimitadas e histórico | **Atendido com desvio** (errata 21) | Cota de IA maior (10 análises por dia, contra 3 sem conta) e histórico. `backend/tests/test_api_analise_cota.py::test_conta_e_visitante_no_mesmo_ip_tem_cotas_separadas`, `backend/tests/test_historico.py` |
 | O algoritmo roda antes da IA, que recebe só o resultado estruturado | **Atendido com desvio** (errata 13) | O motor roda antes, e o nível dele é o piso. A IA recebe também a mensagem. `backend/tests/test_api_analise_com_ia.py::test_a_ia_recebe_a_mensagem_e_as_pistas_sem_o_endereco` |
 | Nenhum conteúdo do usuário é usado para treinar modelos externos | **Atendido** | **Sem teste automatizado:** depende dos termos do provedor, que não usa dados da API para treino. Declarado no aviso de privacidade (`frontend/app/_componentes/aviso-privacidade.tsx`). ADR-0020 |
 | Análise sem conteúdo identificável devolve erro informativo | **Atendido** | `backend/tests/test_api_analises.py::test_texto_vazio_e_recusado_com_mensagem_em_portugues` e `::test_texto_so_com_pontuacao_e_recusado`; no print, `backend/tests/test_api_analise_imagem.py::test_print_so_com_mensagens_da_pessoa_e_recusado` |

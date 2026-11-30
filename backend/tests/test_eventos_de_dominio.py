@@ -232,7 +232,7 @@ async def test_cota_excedida_sem_conta(
     antes = _valor("verifyscan_cota_excedida_total", com_conta="false")
 
     with caplog.at_level(logging.INFO, logger="app"):
-        for _ in range(6):
+        for _ in range(4):
             await cliente.post("/api/analises", json={"texto": GOLPE_DE_PIX})
 
     assert _eventos(caplog, "cota_excedida") == [{"com_conta": False, "teto_global": False}]
@@ -258,11 +258,12 @@ async def test_cota_excedida_com_conta(
 async def test_print_barrado_pela_cota_tambem_conta(
     app: FastAPI, cliente: AsyncClient, caplog: pytest.LogCaptureFixture
 ) -> None:
-    _cotas_de_producao(app, ia_cota_sem_conta=2)
+    _cotas_de_producao(app, ia_cota_sem_conta=1)
     _ligar_ia(app, ClienteIAFalso())
     _ligar_leitura(app, ClienteLeituraFalso())
 
     with caplog.at_level(logging.INFO, logger="app"):
+        await cliente.post("/api/analises/imagem", json=corpo_de_print())
         resposta = await cliente.post("/api/analises/imagem", json=corpo_de_print())
 
     assert resposta.status_code == 429
@@ -295,15 +296,13 @@ async def test_o_campo_teto_global_nao_muda_nenhuma_decisao_de_cota(
     dia = cota.hoje()
 
     decisoes = []
-    for _ in range(6):
+    for _ in range(4):
         situacao = await cota.reservar_ia(VISITANTE, False, 1, dia)
         decisoes.append((situacao.concedida, situacao.restantes, situacao.teto_global))
     await cota.registrar_gasto(_consumo(10_000, 0), dia, timeout_s=1)
     no_teto = await cota.reservar_ia("ip:outra", False, 1, dia)
 
     assert decisoes == [
-        (True, 4, False),
-        (True, 3, False),
         (True, 2, False),
         (True, 1, False),
         (True, 0, False),

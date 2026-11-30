@@ -11,7 +11,7 @@ from decimal import Decimal
 import pytest
 
 from app.formulator.cliente import ConsumoDaIA, RespostaIA
-from app.services.cota import UNIDADES_PRINT, UNIDADES_TEXTO, ServicoCota
+from app.services.cota import UNIDADES_POR_ANALISE, ServicoCota
 from tests.conftest import RelogioFalso, RepositorioUsoEmMemoria
 
 ANA = "conta:ana"
@@ -22,8 +22,8 @@ def _servico(
     uso: RepositorioUsoEmMemoria, relogio: RelogioFalso, **mudancas: object
 ) -> ServicoCota:
     valores: dict[str, object] = {
-        "cota_sem_conta": 5,
-        "cota_com_conta": 25,
+        "cota_sem_conta": 3,
+        "cota_com_conta": 10,
         "teto_usd": Decimal("1.00"),
         "preco_entrada_por_milhao": Decimal("0.10"),
         "preco_saida_por_milhao": Decimal("0.50"),
@@ -47,28 +47,34 @@ def uso() -> RepositorioUsoEmMemoria:
     return RepositorioUsoEmMemoria()
 
 
-async def test_sem_conta_sao_5_unidades_por_dia(
+def test_toda_analise_custa_1_unidade_texto_ou_print() -> None:
+    assert UNIDADES_POR_ANALISE == 1
+
+
+async def test_sem_conta_sao_3_analises_por_dia(
     uso: RepositorioUsoEmMemoria, relogio: RelogioFalso
 ) -> None:
     cota = _servico(uso, relogio)
     dia = cota.hoje()
 
-    situacoes = [await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, dia) for _ in range(6)]
+    situacoes = [
+        await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, dia) for _ in range(4)
+    ]
 
-    assert [s.concedida for s in situacoes] == [True] * 5 + [False]
-    assert [s.restantes for s in situacoes] == [4, 3, 2, 1, 0, 0]
+    assert [s.concedida for s in situacoes] == [True] * 3 + [False]
+    assert [s.restantes for s in situacoes] == [2, 1, 0, 0]
 
 
-async def test_com_conta_sao_25_unidades_por_dia(
+async def test_com_conta_sao_10_analises_por_dia(
     uso: RepositorioUsoEmMemoria, relogio: RelogioFalso
 ) -> None:
     cota = _servico(uso, relogio)
     dia = cota.hoje()
 
-    situacoes = [await cota.reservar_ia(ANA, True, UNIDADES_TEXTO, dia) for _ in range(26)]
+    situacoes = [await cota.reservar_ia(ANA, True, UNIDADES_POR_ANALISE, dia) for _ in range(11)]
 
-    assert sum(s.concedida for s in situacoes) == 25
-    assert situacoes[0].restantes == 24
+    assert sum(s.concedida for s in situacoes) == 10
+    assert situacoes[0].restantes == 9
 
 
 async def test_cada_chave_tem_a_propria_cota(
@@ -76,13 +82,13 @@ async def test_cada_chave_tem_a_propria_cota(
 ) -> None:
     cota = _servico(uso, relogio)
     dia = cota.hoje()
-    for _ in range(5):
-        await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, dia)
+    for _ in range(3):
+        await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, dia)
 
-    outro = await cota.reservar_ia("ip:outro", False, UNIDADES_TEXTO, dia)
+    outro = await cota.reservar_ia("ip:outro", False, UNIDADES_POR_ANALISE, dia)
 
     assert outro.concedida
-    assert outro.restantes == 4
+    assert outro.restantes == 2
 
 
 async def test_a_cota_volta_a_meia_noite_de_sao_paulo(
@@ -90,51 +96,48 @@ async def test_a_cota_volta_a_meia_noite_de_sao_paulo(
 ) -> None:
     cota = _servico(uso, relogio)
     relogio.agora = datetime(2026, 11, 15, 2, 50, tzinfo=UTC)  # 23:50 de 14/11 em São Paulo
-    for _ in range(5):
-        await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())
-    assert not (await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())).concedida
+    for _ in range(3):
+        await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())
+    assert not (
+        await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())
+    ).concedida
 
     relogio.agora += timedelta(minutes=9)  # 23:59 em São Paulo: ainda o mesmo dia
-    assert not (await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())).concedida
+    assert not (
+        await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())
+    ).concedida
 
     relogio.agora += timedelta(minutes=1)  # 00:00 em São Paulo
     assert cota.hoje() == date(2026, 11, 15)
-    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())).concedida
+    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())).concedida
 
 
-async def test_print_custa_3_unidades(uso: RepositorioUsoEmMemoria, relogio: RelogioFalso) -> None:
-    cota = _servico(uso, relogio)
-    dia = cota.hoje()
-
-    situacao = await cota.reservar_ia(VISITANTE, False, UNIDADES_PRINT, dia)
-
-    assert UNIDADES_PRINT == 3
-    assert situacao.concedida
-    assert situacao.restantes == 2
+# A reserva aceita qualquer número de unidades: hoje toda análise pede 1, mas quem garante o
+# limite é esta conta, e ela é testada com pedidos maiores também.
 
 
-async def test_print_com_2_restantes_e_negado_e_o_texto_ainda_passa(
+async def test_pedido_que_nao_cabe_e_negado_sem_gastar_e_o_que_cabe_ainda_passa(
     uso: RepositorioUsoEmMemoria, relogio: RelogioFalso
 ) -> None:
     cota = _servico(uso, relogio)
     dia = cota.hoje()
-    await cota.reservar_ia(VISITANTE, False, UNIDADES_PRINT, dia)
+    await cota.reservar_ia(VISITANTE, False, 2, dia)
 
-    negado = await cota.reservar_ia(VISITANTE, False, UNIDADES_PRINT, dia)
-    texto = await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, dia)
+    negado = await cota.reservar_ia(VISITANTE, False, 2, dia)
+    cabe = await cota.reservar_ia(VISITANTE, False, 1, dia)
 
     assert not negado.concedida
-    assert negado.restantes == 2  # a recusa não gastou nada
-    assert texto.concedida
-    assert texto.restantes == 1
+    assert negado.restantes == 1  # a recusa não gastou nada
+    assert cabe.concedida
+    assert cabe.restantes == 0
 
 
-async def test_cota_menor_que_o_print_recusa_sem_gravar(
+async def test_pedido_maior_que_a_cota_recusa_sem_gravar(
     uso: RepositorioUsoEmMemoria, relogio: RelogioFalso
 ) -> None:
     cota = _servico(uso, relogio, cota_sem_conta=2)
 
-    situacao = await cota.reservar_ia(VISITANTE, False, UNIDADES_PRINT, cota.hoje())
+    situacao = await cota.reservar_ia(VISITANTE, False, 3, cota.hoje())
 
     assert not situacao.concedida
     assert situacao.restantes == 2
@@ -149,8 +152,8 @@ async def test_teto_global_atingido_nega_a_todos_com_zero_restantes(
     # 10 mil tokens de entrada a US$ 0,10/M = US$ 0,001: exatamente o teto.
     await cota.registrar_gasto(_consumo(10_000, 0), dia, timeout_s=1)
 
-    sem_conta = await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, dia)
-    com_conta = await cota.reservar_ia(ANA, True, UNIDADES_TEXTO, dia)
+    sem_conta = await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, dia)
+    com_conta = await cota.reservar_ia(ANA, True, UNIDADES_POR_ANALISE, dia)
 
     assert not sem_conta.concedida
     assert not com_conta.concedida
@@ -167,7 +170,7 @@ async def test_o_teto_vale_so_para_o_dia(
 
     relogio.agora += timedelta(days=1)
 
-    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())).concedida
+    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())).concedida
 
 
 async def test_custo_e_calculado_pelo_usage_com_os_precos_do_settings(
@@ -275,4 +278,4 @@ async def test_cadastro_e_ia_contam_separado(
     for _ in range(5):
         await cota.reservar_cadastro(VISITANTE.removeprefix("ip:"))
 
-    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_TEXTO, cota.hoje())).concedida
+    assert (await cota.reservar_ia(VISITANTE, False, UNIDADES_POR_ANALISE, cota.hoje())).concedida

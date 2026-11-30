@@ -156,13 +156,13 @@ Critérios de aceitação:
 
 - Se a leitura de prints está fora do ar, a tela diz isso e manda colar o texto.
 - Se a imagem não tem uma conversa legível, a tela diz isso e pede outro print ou o texto.
-- Se a cota de prints do dia acabou, a tela diz e lembra que o texto ainda pode ser analisado.
+- Se as análises com IA do dia acabaram, a tela diz e lembra que o texto ainda pode ser analisado.
 - Em nenhum desses casos aparece nível de risco.
 
 Testes: `backend/tests/test_api_analise_imagem.py::test_ia_desligada_responde_503_sem_nivel`,
 `::test_leitura_que_falha_responde_sem_nivel`;
-`backend/tests/test_api_analise_cota.py::test_print_gasta_3_e_o_segundo_e_recusado_com_429`;
-`frontend/app/_lib/falha-da-analise.test.ts::429 da cota de prints e 503 da leitura mostram a frase do backend (ADR-0024)`.
+`backend/tests/test_api_analise_cota.py::test_print_gasta_1_como_o_texto_e_sem_cota_e_recusado_com_429`;
+`frontend/app/_lib/falha-da-analise.test.ts::429 da cota no print e 503 da leitura mostram a frase do backend (ADR-0024)`.
 Requisitos: RNF08 (errata, item 20).
 
 ### US-08 — O que eu escrevi não conta contra mim
@@ -271,12 +271,12 @@ hora em que ela chega.
 Critérios de aceitação:
 
 - Analiso sem conta, quantas vezes quiser.
-- A explicação por IA tem cota diária: 5 análises de texto sem conta, 25 com conta; um print
-  gasta 3. A tela diz quantas restam.
+- A explicação por IA tem cota diária: 3 análises sem conta, 10 com conta; texto e print contam
+  igual. A tela diz quantas restam.
 - Acabada a cota, o texto continua sendo analisado pelas regras, com um aviso que explica.
 - A cota de um visitante não muda com o uso de outro.
 
-Testes: `backend/tests/test_api_analise_cota.py::test_texto_sem_conta_tem_5_com_ia_e_depois_so_o_motor_com_o_aviso`,
+Testes: `backend/tests/test_api_analise_cota.py::test_texto_sem_conta_tem_3_com_ia_e_depois_so_o_motor_com_o_aviso`,
 `::test_cada_ip_tem_a_propria_cota`, `::test_conta_e_visitante_no_mesmo_ip_tem_cotas_separadas`;
 `frontend/app/_lib/cota.test.ts::plural e singular`.
 Requisitos: regras de negócio da §2.5 (errata, item 21).

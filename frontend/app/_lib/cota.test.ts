@@ -13,13 +13,15 @@ test("sem o número (IA desligada, cota não conferida ou backend anterior), nad
 });
 
 test("plural e singular", () => {
-  assert.equal(fraseDoRestante(24), "Restam 24 análises com IA hoje.");
-  assert.equal(fraseDoRestante(3), "Restam 3 análises com IA hoje.");
-  assert.equal(fraseDoRestante(1), "Resta 1 análise com IA hoje. Um print conta como 3.");
+  assert.equal(fraseDoRestante(9), "Restam 9 análises com IA hoje.");
+  assert.equal(fraseDoRestante(2), "Restam 2 análises com IA hoje.");
+  assert.equal(fraseDoRestante(1), "Resta 1 análise com IA hoje.");
 });
 
-test("abaixo de 3, avisa que o print conta 3: ele seria recusado", () => {
-  assert.equal(fraseDoRestante(2), "Restam 2 análises com IA hoje. Um print conta como 3.");
+test("o print conta como qualquer análise: a frase não fala mais dele", () => {
+  for (const restantes of [0, 1, 2, 3, 9]) {
+    assert.equal(fraseDoRestante(restantes)?.includes("print"), false);
+  }
 });
 
 test("zero, depois de uma análise com IA: foi a última", () => {
