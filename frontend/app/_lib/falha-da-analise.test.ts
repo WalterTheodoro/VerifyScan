@@ -22,10 +22,10 @@ test("413 e 422 do backend mostram a frase que veio dele", () => {
   assert.equal(fraseDaFalha({ doBackend: true, status: 422, corpo: { detail: naoLeu } }), naoLeu);
 });
 
-test("429 da cota de prints e 503 da leitura mostram a frase do backend (ADR-0024)", () => {
+test("429 da cota no print e 503 da leitura mostram a frase do backend (ADR-0024)", () => {
   const cota =
-    "Você atingiu o limite de prints de hoje. Copie e cole o texto da mensagem, que ainda pode " +
-    "ser analisado.";
+    "Você usou as análises com IA de hoje, e o print precisa dela para ser lido. Copie e cole o " +
+    "texto da mensagem, que ainda pode ser analisado. Com uma conta, são 10 por dia.";
   const indisponivel =
     "A leitura de prints não está disponível agora. Copie e cole o texto da mensagem.";
   assert.equal(fraseDaFalha({ doBackend: true, status: 429, corpo: { detail: cota } }), cota);
