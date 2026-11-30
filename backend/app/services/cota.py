@@ -1,7 +1,8 @@
 """Cota diária da IA, teto global de gasto e limite de cadastros por IP (fatia 10, ADR-0024).
 
-Cada análise com IA gasta unidades da cota do dia: texto 1, print 3. A chave é a conta, para quem
-entrou, ou o HMAC do IP, para quem não entrou. O dia vira à meia-noite de São Paulo.
+Cada análise com IA gasta 1 unidade da cota do dia, seja texto ou print (adendo de 30/11/2026 ao
+ADR-0024; antes o print gastava 3). A chave é a conta, para quem entrou, ou o HMAC do IP, para
+quem não entrou. O dia vira à meia-noite de São Paulo.
 
 Por cima das cotas, um teto de gasto de todo mundo somado, calculado pelo usage que a API devolveu
 e pelos preços do `Settings`. Atingido, ninguém tem IA até a meia-noite — com a mesma frase da
@@ -27,19 +28,21 @@ from app.services.repositorio_uso import GastoDaChamada, RepositorioUso
 
 logger = logging.getLogger(__name__)
 
-# Proporção do custo medido na fatia 9: US$ 0,00126 por print (leitura + análise) contra
-# US$ 0,00043 por texto, quase 3 vezes (ADR-0023). Não é peso de risco: não mora no `regras.yaml`.
-UNIDADES_TEXTO = 1
-UNIDADES_PRINT = 3
+# Uma unidade por análise, texto ou print: a pessoa conta "análises", e não unidades. O print custa
+# cerca de 3 vezes um texto (US$ 0,00126 contra US$ 0,00043, ADR-0023), e essa diferença deixou de
+# entrar na cota: quem segura o gasto é o teto global. Não é peso de risco: não mora no
+# `regras.yaml`.
+UNIDADES_POR_ANALISE = 1
 
 COTA_DE_TEXTO = (
     "Você usou as análises com IA de hoje. Esta foi feita só com as regras automáticas, que podem "
     "deixar passar golpes mais elaborados."
 )
 COTA_COM_CONTA = "Com uma conta, são {cota} por dia."
+# Sem a IA não há leitura, e sem leitura não há print: por isso o print é recusado, e o texto não.
 COTA_DE_PRINT = (
-    "Você atingiu o limite de prints de hoje. Copie e cole o texto da mensagem, que ainda pode ser "
-    "analisado."
+    "Você usou as análises com IA de hoje, e o print precisa dela para ser lido. Copie e cole o "
+    "texto da mensagem, que ainda pode ser analisado."
 )
 
 _MILHAO = Decimal(1_000_000)

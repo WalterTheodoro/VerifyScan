@@ -1,7 +1,7 @@
 """Cota diária da IA e teto de gasto, de ponta a ponta pela API (fatia 10, ADR-0024).
 
 Repositório de uso em memória e clientes de IA falsos: nada aqui fala com banco nem com a rede. Os
-valores de cota são os de produção (5 sem conta, 25 com conta), passados explicitamente: o
+valores de cota são os de produção (3 sem conta, 10 com conta), passados explicitamente: o
 `settings_de_teste` padrão deixa a cota no teto para os outros testes.
 """
 
@@ -43,12 +43,12 @@ from tests.conftest import (
 )
 from tests.test_api_analises import GOLPE_DE_PIX
 
-COM_CONTA = "Com uma conta, são 25 por dia."
+COM_CONTA = "Com uma conta, são 10 por dia."
 CADASTRO = {"nome": "Maria", "email": "maria@exemplo.com", "senha": "senha-forte-123"}
 
 
 def _cotas_de_producao(app: FastAPI, **mudancas: object) -> None:
-    valores: dict[str, object] = {"ia_cota_sem_conta": 5, "ia_cota_com_conta": 25}
+    valores: dict[str, object] = {"ia_cota_sem_conta": 3, "ia_cota_com_conta": 10}
     valores.update(mudancas)
     app.dependency_overrides[get_settings] = lambda: settings_de_teste(**valores)
 
@@ -91,18 +91,18 @@ async def navegador(app: FastAPI) -> AsyncIterator[AsyncClient]:
 # ── Texto ────────────────────────────────────────────────────────────────────────────────────
 
 
-async def test_texto_sem_conta_tem_5_com_ia_e_depois_so_o_motor_com_o_aviso(
+async def test_texto_sem_conta_tem_3_com_ia_e_depois_so_o_motor_com_o_aviso(
     app: FastAPI, cliente: AsyncClient
 ) -> None:
     _cotas_de_producao(app)
     ia = _ligar_ia(app, ClienteIAFalso())
 
-    corpos = [await _texto(cliente) for _ in range(6)]
+    corpos = [await _texto(cliente) for _ in range(4)]
 
-    assert len(ia.chamadas) == 5
-    assert [c["ia_restantes_hoje"] for c in corpos] == [4, 3, 2, 1, 0, 0]
-    assert all(c["motivo_sem_ia"] is None for c in corpos[:5])
-    ultimo = corpos[5]
+    assert len(ia.chamadas) == 3
+    assert [c["ia_restantes_hoje"] for c in corpos] == [2, 1, 0, 0]
+    assert all(c["motivo_sem_ia"] is None for c in corpos[:3])
+    ultimo = corpos[3]
     assert ultimo["explicacao_indisponivel"] is True
     assert ultimo["explicacao_ia"] is None
     assert ultimo["nivel_ia"] is None
@@ -128,11 +128,11 @@ async def test_conta_e_visitante_no_mesmo_ip_tem_cotas_separadas(
 ) -> None:
     _cotas_de_producao(app)
     _ligar_ia(app, ClienteIAFalso())
-    for _ in range(5):
+    for _ in range(3):
         await _texto(cliente)
     await navegador.post("/api/auth/cadastro", json=CADASTRO)
 
-    assert (await _texto(navegador))["ia_restantes_hoje"] == 24
+    assert (await _texto(navegador))["ia_restantes_hoje"] == 9
 
 
 async def test_entrada_invalida_nao_gasta_unidade(
@@ -242,7 +242,7 @@ async def test_o_dono_e_resolvido_uma_vez_so(
 # ── Print ────────────────────────────────────────────────────────────────────────────────────
 
 
-async def test_print_gasta_3_e_o_segundo_e_recusado_com_429(
+async def test_print_gasta_1_como_o_texto_e_sem_cota_e_recusado_com_429(
     app: FastAPI, cliente: AsyncClient
 ) -> None:
     _cotas_de_producao(app)
@@ -252,14 +252,42 @@ async def test_print_gasta_3_e_o_segundo_e_recusado_com_429(
     primeiro = await cliente.post("/api/analises/imagem", json=corpo_de_print())
     segundo = await cliente.post("/api/analises/imagem", json=corpo_de_print())
     texto = await _texto(cliente)
+    recusado = await cliente.post("/api/analises/imagem", json=corpo_de_print())
+    depois = await _texto(cliente)
+
+    assert (primeiro.status_code, segundo.status_code) == (200, 200)
+    assert primeiro.json()["ia_restantes_hoje"] == 2
+    assert segundo.json()["ia_restantes_hoje"] == 1
+    assert texto["ia_restantes_hoje"] == 0
+    assert texto["motivo_sem_ia"] is None
+    assert recusado.status_code == 429
+    assert recusado.json() == {"detail": f"{COTA_DE_PRINT} {COM_CONTA}"}
+    assert len(leitura.chamadas) == 2  # sem cota, sem leitura
+    # O texto continua sendo analisado, só pelo motor.
+    assert depois["motivo_sem_ia"] == "cota"
+
+
+async def test_print_sem_cota_com_conta_nao_oferece_conta(
+    app: FastAPI, navegador: AsyncClient
+) -> None:
+    _cotas_de_producao(app, ia_cota_com_conta=1)
+    _ligar_ia(app, ClienteIAFalso())
+    _ligar_leitura(app, ClienteLeituraFalso())
+    assert (await navegador.post("/api/auth/cadastro", json=CADASTRO)).status_code == 201
+
+    primeiro = await navegador.post("/api/analises/imagem", json=corpo_de_print())
+    recusado = await navegador.post("/api/analises/imagem", json=corpo_de_print())
 
     assert primeiro.status_code == 200
-    assert primeiro.json()["ia_restantes_hoje"] == 2
-    assert segundo.status_code == 429
-    assert segundo.json() == {"detail": COTA_DE_PRINT}
-    assert len(leitura.chamadas) == 1  # sem cota, sem leitura
-    assert texto["ia_restantes_hoje"] == 1
-    assert texto["motivo_sem_ia"] is None
+    assert recusado.status_code == 429
+    assert recusado.json() == {"detail": COTA_DE_PRINT}
+
+
+def test_a_frase_do_429_nao_fala_em_limite_de_prints() -> None:
+    """Sem custo próprio, o print não tem limite só dele: o que acabou foram as análises com IA."""
+    assert "limite de prints" not in COTA_DE_PRINT
+    assert "análises com IA de hoje" in COTA_DE_PRINT
+    assert "Copie e cole o texto" in COTA_DE_PRINT
 
 
 async def test_print_com_a_cota_fora_do_ar_e_503_com_a_frase_honesta(
@@ -367,7 +395,7 @@ async def test_leitura_que_falha_tambem_entra_no_gasto(
     gasto = _gasto_de_hoje(uso)
     assert (gasto.tokens_entrada, gasto.chamadas) == (4500, 1)
     (usadas,) = uso.usos.values()
-    assert usadas == 3
+    assert usadas == 1
 
 
 # ── IP ───────────────────────────────────────────────────────────────────────────────────────
@@ -377,14 +405,14 @@ async def test_cada_ip_tem_a_propria_cota(app: FastAPI, cliente: AsyncClient) ->
     _cotas_de_producao(app)
     _ligar_ia(app, ClienteIAFalso())
     um = {"x-forwarded-for": "203.0.113.1"}
-    for _ in range(5):
+    for _ in range(3):
         await _texto(cliente, headers=um)
 
     esgotado = await _texto(cliente, headers=um)
     outro = await _texto(cliente, headers={"x-forwarded-for": "203.0.113.2"})
 
     assert esgotado["motivo_sem_ia"] == "cota"
-    assert outro["ia_restantes_hoje"] == 4
+    assert outro["ia_restantes_hoje"] == 2
 
 
 async def test_ip_repassado_sem_o_segredo_nao_troca_a_cota(
@@ -393,7 +421,7 @@ async def test_ip_repassado_sem_o_segredo_nao_troca_a_cota(
     """Forjar o `X-VerifyScan-IP` sem o segredo não dá cota nova: o cabeçalho é ignorado."""
     _cotas_de_producao(app)
     _ligar_ia(app, ClienteIAFalso())
-    for _ in range(5):
+    for _ in range(3):
         await _texto(cliente)
 
     forjado = await _texto(
@@ -409,11 +437,11 @@ async def test_ip_repassado_com_o_segredo_e_a_chave_da_cota(
     _cotas_de_producao(app)
     _ligar_ia(app, ClienteIAFalso())
     segredo = settings_de_teste().proxy_segredo.get_secret_value()
-    for _ in range(5):
+    for _ in range(3):
         await _texto(cliente)
 
     pelo_proxy = await _texto(
         cliente, headers={"x-verifyscan-ip": "198.51.100.9", "x-verifyscan-segredo": segredo}
     )
 
-    assert pelo_proxy["ia_restantes_hoje"] == 4
+    assert pelo_proxy["ia_restantes_hoje"] == 2

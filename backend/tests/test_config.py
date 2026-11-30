@@ -154,7 +154,7 @@ def test_o_processo_de_teste_roda_com_a_ia_desligada() -> None:
 def test_defaults_da_cota_e_do_login() -> None:
     settings = Settings(_env_file=None)  # type: ignore[call-arg]
 
-    assert (settings.ia_cota_sem_conta, settings.ia_cota_com_conta) == (5, 25)
+    assert (settings.ia_cota_sem_conta, settings.ia_cota_com_conta) == (3, 10)
     assert settings.ia_teto_gasto_diario_usd == Decimal("1.00")
     assert settings.timeout_cota_s == 1.5
     assert (settings.login_falhas_por_conta, settings.login_falhas_por_ip) == (10, 30)

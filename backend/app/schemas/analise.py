@@ -283,7 +283,7 @@ class RespostaAnalise(BaseModel):
     ia_restantes_hoje: int | None = Field(
         default=None,
         description=(
-            "Unidades de IA que sobram hoje para quem pediu (texto 1, print 3). `null` quando a "
+            "Análises com IA que sobram hoje para quem pediu (texto ou print). `null` quando a "
             "cota não foi conferida: IA desligada ou banco da cota fora do ar."
         ),
     )

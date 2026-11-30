@@ -35,14 +35,15 @@ async def test_reserva_soma_ate_o_limite_e_depois_nega(repositorio: RepositorioU
     assert [r.usadas for r in reservas] == [1, 2, 3, 4, 5, 5]
 
 
-async def test_print_que_nao_cabe_e_negado_sem_gastar(repositorio: RepositorioUsoPostgres) -> None:
+async def test_pedido_que_nao_cabe_e_negado_sem_gastar(repositorio: RepositorioUsoPostgres) -> None:
+    """Hoje toda análise pede 1 unidade; a conta do limite é provada com pedidos maiores também."""
     await repositorio.reservar("ia", "ip:abc", HOJE, 3, 5)
 
     negada = await repositorio.reservar("ia", "ip:abc", HOJE, 3, 5)
-    texto = await repositorio.reservar("ia", "ip:abc", HOJE, 1, 5)
+    cabe = await repositorio.reservar("ia", "ip:abc", HOJE, 1, 5)
 
     assert (negada.concedida, negada.usadas) == (False, 3)
-    assert (texto.concedida, texto.usadas) == (True, 4)
+    assert (cabe.concedida, cabe.usadas) == (True, 4)
 
 
 async def test_chave_finalidade_e_dia_separam_as_contas(
@@ -152,7 +153,7 @@ async def fabrica_com_commit(
 async def test_pedidos_simultaneos_respeitam_a_cota_exatamente(
     fabrica_com_commit: async_sessionmaker[AsyncSession], unidades: int, concedidas: int
 ) -> None:
-    """20 pedidos ao mesmo tempo, cota de 5: exatamente 5 textos (ou 1 print) passam."""
+    """20 pedidos ao mesmo tempo, limite de 5: passam exatamente 5 de 1 unidade (ou 1 de 3)."""
     repositorio = RepositorioUsoPostgres(fabrica_com_commit)
 
     reservas = await asyncio.gather(

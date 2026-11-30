@@ -57,8 +57,7 @@ from app.services.cota import (
     COTA_COM_CONTA,
     COTA_DE_PRINT,
     COTA_DE_TEXTO,
-    UNIDADES_PRINT,
-    UNIDADES_TEXTO,
+    UNIDADES_POR_ANALISE,
     ServicoCota,
     SituacaoCota,
 )
@@ -88,8 +87,9 @@ class LeituraIndisponivel(Exception):
 
 
 class CotaEsgotada(Exception):
-    """O print não cabe na cota de hoje, ou o teto global foi atingido. Sem leitura não há print:
-    vira 429, com a frase que manda colar o texto, que ainda pode ser analisado (ADR-0024)."""
+    """As análises com IA de hoje acabaram, ou o teto global foi atingido. Sem leitura não há
+    print: vira 429, com a frase que manda colar o texto, que ainda pode ser analisado
+    (ADR-0024)."""
 
 
 @dataclass(frozen=True)
@@ -168,7 +168,7 @@ class OrquestradorAnalise:
         pessoa recebeu; o que ela mesma escreveu vai só para a IA (ADR-0023).
 
         A cota é reservada depois de conferir a imagem (imagem inválida não gasta unidade) e antes
-        de ler (a leitura é cobrada). As 3 unidades cobrem a leitura e a análise.
+        de ler (a leitura é cobrada). A unidade cobre a leitura e a análise.
         """
         inicio = perf_counter()
         if not self._leitor.disponivel:
@@ -178,13 +178,13 @@ class OrquestradorAnalise:
             preparada = await asyncio.to_thread(preparar_imagem, imagem, self._imagem_max_bytes)
         except ImagemInvalida as erro:
             raise EntradaInvalida(str(erro)) from erro
-        janela = await self._abrir_janela(token_de_sessao, chave_ip, UNIDADES_PRINT)
+        janela = await self._abrir_janela(token_de_sessao, chave_ip)
         if janela is not None:
             if janela.situacao is None:
                 raise LeituraIndisponivel(LEITURA_INDISPONIVEL)
             if not janela.situacao.concedida:
                 _registrar_cota_excedida(janela)
-                raise CotaEsgotada(COTA_DE_PRINT)
+                raise CotaEsgotada(self._com_oferta_de_conta(COTA_DE_PRINT, janela))
         try:
             resposta = await self._ler_e_analisar(
                 preparada, texto_da_pessoa, token_de_sessao, chave_ip, janela
@@ -271,7 +271,7 @@ class OrquestradorAnalise:
         # banco, e nenhuma depende da outra. A etapa dura o que durar a mais lenta.
         if dados_do_print is None:
             janela, reputacao = await asyncio.gather(
-                self._abrir_janela(token_de_sessao, chave_ip, UNIDADES_TEXTO),
+                self._abrir_janela(token_de_sessao, chave_ip),
                 self._verificar_reputacao(texto),
             )
         else:
@@ -341,11 +341,9 @@ class OrquestradorAnalise:
         if self._reputacao is not None:
             await self._reputacao.guardar(reputacao.a_guardar, self._timeout_s)
 
-    async def _abrir_janela(
-        self, token: str | None, chave_ip: str | None, unidades: int
-    ) -> JanelaDaCota | None:
-        """Resolve o dono e reserva `unidades`, num teto só. `None` quando não há cota a conferir:
-        sem `ServicoCota`, ou com a IA desligada, que não custa nada.
+    async def _abrir_janela(self, token: str | None, chave_ip: str | None) -> JanelaDaCota | None:
+        """Resolve o dono e reserva a unidade da análise, num teto só. `None` quando não há cota a
+        conferir: sem `ServicoCota`, ou com a IA desligada, que não custa nada.
 
         O `except Exception` largo é intencional, como no registro: banco fora e timeout têm o
         mesmo destino, a cota não conferida. O log leva só o tipo da exceção.
@@ -365,7 +363,7 @@ class OrquestradorAnalise:
                     else chave_do_ip(chave_ip or IP_DESCONHECIDO)
                 )
                 situacao = await self._cota.reservar_ia(
-                    chave, usuario_id is not None, unidades, dia
+                    chave, usuario_id is not None, UNIDADES_POR_ANALISE, dia
                 )
         except Exception as exc:
             logger.warning("Cota da IA não conferida, análise sem IA: %s", type(exc).__name__)
@@ -379,11 +377,15 @@ class OrquestradorAnalise:
             return resposta
         atualizacao: dict[str, object] = {"ia_restantes_hoje": janela.situacao.restantes}
         if not janela.situacao.concedida:
-            aviso = COTA_DE_TEXTO
-            if janela.usuario_id is None:
-                aviso += " " + COTA_COM_CONTA.format(cota=self._cota.cota_com_conta)
+            aviso = self._com_oferta_de_conta(COTA_DE_TEXTO, janela)
             atualizacao |= {"motivo_sem_ia": "cota", "aviso_sem_ia": aviso}
         return resposta.model_copy(update=atualizacao)
+
+    def _com_oferta_de_conta(self, aviso: str, janela: JanelaDaCota) -> str:
+        """Para quem não entrou, a frase da cota termina dizendo quanto a conta dá por dia."""
+        if janela.usuario_id is not None or self._cota is None:
+            return aviso
+        return f"{aviso} {COTA_COM_CONTA.format(cota=self._cota.cota_com_conta)}"
 
     async def _registrar_gasto(self, dia: date | None) -> None:
         """Grava o consumo desta requisição e o zera: chamado de novo (o `finally` do print), não

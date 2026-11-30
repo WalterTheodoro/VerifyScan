@@ -124,12 +124,13 @@ class Settings(BaseSettings):
     # imagem); o frontend manda JPEG nas dimensões da API, em geral bem abaixo de 2 MB.
     imagem_max_bytes: int = Field(default=5 * 1024 * 1024, gt=0, le=7_500_000)
 
-    # Cota diária da IA, em unidades: texto 1, print 3 (fatia 10, ADR-0024). O dia vira à
+    # Cota diária da IA: análises por dia, texto ou print, cada uma valendo 1 (fatia 10, ADR-0024;
+    # os números são do adendo de 30/11/2026: eram 5 e 25, com o print valendo 3). O dia vira à
     # meia-noite de São Paulo. Aqui o `le=` barra um valor absurdo digitado por engano, e não
     # congela a operação: num evento, a sala inteira sai por um IP só, e a cota sem conta precisa
     # poder subir naquela data. Quem segura o dinheiro é o teto global logo abaixo.
-    ia_cota_sem_conta: int = Field(default=5, gt=0, le=200)
-    ia_cota_com_conta: int = Field(default=25, gt=0, le=500)
+    ia_cota_sem_conta: int = Field(default=3, gt=0, le=200)
+    ia_cota_com_conta: int = Field(default=10, gt=0, le=500)
     # Soma de todo mundo, pelo usage que a API devolveu. Atingido, todos ficam sem IA até a
     # meia-noite. Ajustável para eventos, com o mesmo `le=` de trava contra engano.
     ia_teto_gasto_diario_usd: Decimal = Field(default=Decimal("1.00"), gt=0, le=20)
