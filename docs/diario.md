@@ -3585,3 +3585,43 @@ aviso do Sentry, várias fotos por análise e o `Server: Caddy` do 502), um PR c
     (ADR-0022), sem `--force` e sem versão major.
   - Os outros cinco itens, na ordem: CSP só-relatório, `/metrics` pela VM, aviso do Sentry,
     várias fotos por análise e o `Server: Caddy` do 502.
+
+## 2026-11-30 — Política de conteúdo, só relatando
+
+Segundo dos seis itens finais. Branch `feat/csp-so-relatorio`.
+
+- **O que entrou:** `Content-Security-Policy-Report-Only` no `infra/Caddyfile`, em toda resposta,
+  inclusive no 502 que o próprio Caddy escreve. O navegador não bloqueia nada: escreve no console
+  o que a política bloquearia. A política, diretiva por diretiva, está no adendo do ADR-0029.
+- **Sem endereço de relatório.** O aviso fica no console de quem abriu a página. Mandar ao Sentry
+  entregaria o IP do visitante (ADR-0026), e um endereço nosso seria código novo aberto à
+  internet. Sem conteúdo de terceiros, o que seria barrado depende da página, e não do visitante.
+- **O ponto fraco:** `'unsafe-inline'` nos scripts, porque o Next escreve scripts dentro da
+  página. A política barra script de outro endereço, não um injetado na própria página. A versão
+  com scripts marcados, e a que bloqueia, seguem pendentes.
+- **Teste antes da mudança:** o `infra/teste-ip/cabecalhos.py` passou a exigir o cabeçalho que
+  relata, com o valor exato, e a proibir o que bloqueia. Rodou vermelho na pilha local, com o
+  `Caddyfile` antigo, e verde depois. O resto do job `cadeia-de-ip` rodou junto, em casa: IP
+  forjado, outro IP, log do 502 sem dado do pedido e os cabeçalhos no 502.
+- **Conferência nas telas**, com o Edge sem janela na pilha do CI: nenhuma violação nas 10 rotas
+  abertas nem em 9 passos com clique (texto, print com a miniatura, conta, histórico).
+- **Controle, para a conferência valer:** a mesma pilha atrás de uma política apertada de
+  propósito relatou 21 violações (estilo no elemento, script na página, imagem em `data:` e a
+  miniatura em `blob:`). Sem ele, "nenhuma violação" poderia ser só o método não enxergando.
+- **O que deu errado:** o último passo do roteiro procurava um botão de abrir a análise no
+  histórico, que não existe (as análises já aparecem abertas), e saiu como "não completou". Os
+  passos anteriores só provavam que a página abria, não que havia alguém logado. Troquei o passo
+  por um que exige a análise guardada na lista e abre a confirmação de apagar.
+- **Conferência:** infra com `ruff`, `mypy` e 89 testes; backend com `ruff`, `mypy` e 1 184
+  testes, com os de integração; frontend com lint e 204 testes. O `Caddyfile` validado pelo
+  próprio Caddy (2.11.9). Nem o backend nem o frontend mudaram.
+- **Não verificado:** o envio de erros ao Sentry sob a política (a imagem do teste é construída
+  sem o Sentry; confere-se no console, em produção, depois do deploy); Firefox e Safari; o site no
+  ar, com HTTPS; a leitura de um print de verdade (na pilha do teste a IA fica desligada).
+- **Não versionado:** os dois roteiros da conferência (um lê o console de cada rota, o outro
+  dirige o Edge pelo protocolo de depuração). Eram de uso único; se a política que bloqueia
+  entrar um dia, vale refazê-los como ferramenta do repositório.
+- **Documentos:** adendo no ADR-0029 e a linha do `Caddyfile` no `CLAUDE.md`. A Wiki não cita os
+  cabeçalhos e não mudou.
+- **Pendente:** a política que bloqueia; os outros quatro itens (`/metrics` pela VM, aviso do
+  Sentry, várias fotos por análise e o `Server: Caddy` do 502); o `npm audit`, em 01/12.

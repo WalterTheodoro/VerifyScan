@@ -118,9 +118,11 @@ verifyscan/
 │  ├─ main.bicep           # tudo o que existe na Azure, menos o valor dos segredos;
 │  │                       #   producao.bicepparam, cloud-init.yaml, orcamento.bicep
 │  ├─ compose.yml          # a pilha da VM; Caddyfile (HTTPS, HSTS e os outros cabeçalhos de
-│  │                       #   segurança, IP da conexão, log sem o pedido)
+│  │                       #   segurança, política de conteúdo só relatando, IP da conexão, log
+│  │                       #   sem o pedido)
 │  ├─ teste-ip/            # os testes do CI na pilha inteira: X-Forwarded-For forjado não muda
-│  │                       #   a chave da cota; toda resposta leva os cabeçalhos de segurança
+│  │                       #   a chave da cota; toda resposta leva os cabeçalhos de segurança, e
+│  │                       #   a política de conteúdo que bloqueia não sai
 │  └─ vm/                  # o que roda DENTRO da VM, em Python só com a biblioteca padrão:
 │                          #   entrar.sh (a porta do run-command), deploy.py (com volta
 │                          #   automática), backup.py, restaurar.py, migrar_neon.py, alerta.py

@@ -298,3 +298,71 @@ Caddy. Cada cabeçalho tem de sair uma vez só, com o valor esperado.
 
 **Não verificado:** os cabeçalhos em produção depois do deploy desta mudança, e a bateria
 rodada de novo. A recriação do Caddy foi vista em casa, não na VM.
+
+## Adendo — 30/11/2026: política de conteúdo, só relatando
+
+A primeira das pendências do adendo de 29/11 entra pela metade: a política de conteúdo passa a
+sair em toda resposta, no modo que **só relata** (`Content-Security-Policy-Report-Only`). O
+navegador não bloqueia nada; ele escreve no console o que a política bloquearia. A que bloqueia
+(`Content-Security-Policy`) continua de fora.
+
+**Para que serve agora.** Conferir a política nas telas de verdade, sem risco de quebrar a tela
+nem o envio de erros, antes de um dia ligar a que bloqueia.
+
+**A política** (`infra/Caddyfile`, no bloco dos cabeçalhos que entram, para valer também no 502):
+
+| Diretiva | Valor | Por quê |
+|---|---|---|
+| `default-src` | `'self'` | tudo vem do nosso endereço; não há conteúdo de terceiros |
+| `script-src` | `'self' 'unsafe-inline'` | o Next escreve scripts dentro da própria página |
+| `style-src` | `'self' 'unsafe-inline'` | a marca e o logo têm estilo escrito no próprio elemento |
+| `img-src` | `'self' blob: data:` | `blob:` é a miniatura do print, criada no navegador; `data:` são desenhos embutidos no CSS |
+| `font-src` | `'self'` | as fontes são servidas pelo próprio site |
+| `connect-src` | `'self'` | a API e o envio de erros ao Sentry (`/monitoramento`) passam pelo nosso servidor |
+| `object-src` | `'none'` | nenhum plugin |
+| `base-uri`, `form-action` | `'self'` | endereço base e destino de formulário só no próprio site |
+| `frame-ancestors` | `'none'` | nenhuma moldura, como o `X-Frame-Options: DENY` |
+
+**O ponto fraco, escrito.** Com `'unsafe-inline'` em `script-src`, esta política barra script
+vindo de outro endereço, mas não um script injetado dentro da página. Aceitar só os scripts
+marcados pede um código novo a cada resposta, o que muda como as páginas são geradas. É a parte
+que continua pendente.
+
+**Para onde vão os relatórios: para lugar nenhum além do console.** Não há `report-uri`. Opções
+descartadas:
+
+- **mandar direto ao Sentry:** o navegador falaria com o Sentry, que veria o IP do visitante. O
+  ADR-0026 existe para isso não acontecer;
+- **um endereço nosso que recebe os relatórios:** código novo, aberto à internet, que qualquer um
+  pode encher.
+
+Sem conteúdo de terceiros, o que a política barraria depende da página, e não de quem a abre:
+percorrer as telas com o console aberto mostra o mesmo que uma coleta mostraria.
+
+**Teste.** `infra/teste-ip/cabecalhos.py`, no job `cadeia-de-ip` do CI: o cabeçalho que relata
+tem de sair uma vez, com o valor exato, em toda resposta (página, `/health`, 404 e o 502 do
+Caddy), e o que bloqueia não pode sair em nenhuma. Rodou vermelho antes da mudança e verde depois.
+
+**Conferência nas telas**, em casa, na pilha do CI, com o Edge sem janela:
+
+- nas 10 rotas abertas (início, entrar, cadastro, privacidade, status, as páginas da conta e uma
+  que não existe): nenhuma violação;
+- em 9 passos com clique (analisar texto, escolher um print e ver a miniatura, enviar o print,
+  criar conta, analisar com a conta, as três páginas da conta e o histórico com a análise
+  guardada): nenhuma violação;
+- **controle:** a mesma pilha atrás de uma política apertada de propósito (sem `'unsafe-inline'`,
+  `blob:` nem `data:`) relatou 21 violações nos três primeiros passos: estilo no elemento, script
+  na página, imagem em `data:` e a miniatura em `blob:`. O método enxerga o que procura.
+
+Os dois roteiros da conferência não foram versionados: eram de uso único.
+
+**Não verificado:**
+
+- **o envio de erros ao Sentry sob a política.** A imagem do teste é construída sem o Sentry. Em
+  produção, confere-se pelo console, depois do deploy;
+- outros navegadores (Firefox, Safari) e o site no ar, com HTTPS;
+- a leitura de um print de verdade: na pilha do teste a IA fica desligada, e o envio parou no
+  aviso de leitura indisponível. A parte que a política alcança (miniatura e envio) rodou.
+
+**Pendente:** a política que bloqueia, com os scripts marcados; e decidir, nesse dia, se os
+relatórios passam a ser coletados.
