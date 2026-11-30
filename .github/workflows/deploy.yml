@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
           # Histórico inteiro, para a conferência abaixo.
@@ -148,7 +148,7 @@ jobs:
       # O mesmo endereço de infra/vm/config.py.
       DOMINIO: verifyscan.chilecentral.cloudapp.azure.com
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
 

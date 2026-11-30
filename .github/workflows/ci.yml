@@ -42,11 +42,12 @@ jobs:
       IP_HMAC_SEGREDO: segredo-publico-do-ci-nao-e-segredo-0123456789
       PROXY_SEGREDO: segredo-publico-do-ci-nao-e-segredo-9876543210
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Instalar uv
         # Action de terceiro: presa pelo commit, não pela tag, que pode ser movida (ADR-0027).
-        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        # v10.3.3, publicada em 28/10/2026 (ADR-0022).
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -101,9 +102,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -159,7 +160,7 @@ jobs:
       COMPOSE_FILE: infra/compose.yml:infra/teste-ip/compose.teste.yml
       COMPOSE_ENV_FILES: infra/teste-ip/teste.env
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Construir as imagens
         run: docker compose build
@@ -220,7 +221,7 @@ jobs:
     # Só compila: não fala com o Azure nem precisa de login. Pega erro de sintaxe, tipo de
     # recurso que não existe e parâmetro faltando antes de alguém tentar aplicar (ADR-0029).
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: main.bicep e orcamento.bicep
         run: |
@@ -244,10 +245,10 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Instalar uv
-        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
@@ -277,7 +278,7 @@ jobs:
     # PR vindo de fork não recebe o SONAR_TOKEN: o job é pulado em vez de falhar.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Histórico inteiro: o Sonar usa o `git blame` para saber o que é código novo.
           fetch-depth: 0
