@@ -51,7 +51,10 @@ todas as linhas daquela requisição: na VM, `Na-VM logs backend <id>`.
 `GET /metrics` no backend, no formato do Prometheus. Precisa do token.
 
 **Em produção, na VM da Azure, o `/metrics` não é alcançável de fora:** o backend não é público, e
-o Caddy só repassa o que o frontend atende. Consultar as métricas lá está pendente (ADR-0029).
+o Caddy só repassa o que o frontend atende. A leitura é feita de dentro da VM, pelo run-command,
+sem SSH: `Na-VM metricas`, ou com um texto como filtro. O passo a passo está em
+[`deploy.md`](deploy.md#ver-as-métricas). O token não sai do contêiner do backend, e a saída vem
+resumida, porque o run-command devolve só 4 KB.
 
 Localmente, com o backend de pé e o `METRICS_TOKEN` do `.env` carregado na variável:
 
