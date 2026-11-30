@@ -15,6 +15,7 @@ import {
   buscarHistorico,
   formatarData,
   formatarDataHora,
+  formatarDataHoraComSegundos,
 } from "./historico";
 import { enviarUmaVez, lerComRepeticao } from "./servidor";
 
@@ -124,5 +125,10 @@ describe("datas no fuso de São Paulo, qualquer que seja o do navegador", () => 
 
   test("hora com dois dígitos", () => {
     assert.equal(formatarDataHora("2026-10-01T12:05:00Z"), "01/10/2026 às 09:05");
+  });
+
+  test("com os segundos, para separar duas análises do mesmo minuto", () => {
+    assert.equal(formatarDataHoraComSegundos("2026-10-02T02:30:07Z"), "01/10/2026 às 23:30:07");
+    assert.equal(formatarDataHoraComSegundos("2026-10-01T12:05:00Z"), "01/10/2026 às 09:05:00");
   });
 });

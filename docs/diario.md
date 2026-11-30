@@ -3493,3 +3493,51 @@ uvicorn` à mostra. Branch `fix/cabecalhos-seguranca`.
 - **Pendente:** a `Content-Security-Policy`, adiada de propósito para depois da apresentação
   (risco de quebrar a tela e o envio de erros); o `Server: Caddy` no 502 e no redirecionamento
   da porta 80; os cabeçalhos `X-Nextjs-*`, que seguem dizendo que o site é feito em Next.
+
+## 2026-11-29 — Três melhorias finais: nome do botão, Node das actions e teste de carga
+
+Branch `chore/melhorias-finais`. Três itens pequenos, um commit cada.
+
+- **Botão "Apagar" do histórico:** duas análises do mesmo minuto tinham o mesmo nome acessível
+  ("Apagar a análise de 29/11/2026 às 17:24"). O nome passou a levar os segundos; na tela, a
+  hora segue sem eles. Os segundos, e não o nível com o começo do texto: a mesma mensagem
+  analisada duas vezes em seguida teria nível e texto iguais. Teste novo em
+  `frontend/app/conta/historico/lista.test.tsx`, vermelho antes da mudança. Limite: duas análises
+  no mesmo segundo ainda teriam o mesmo nome.
+- **Actions fora do Node 20:** `actions/checkout` v4 → v7 (v7.0.1, de 20/07/2026),
+  `actions/setup-node` v4 → v7 (v7.1.0, de 08/10/2026) e `astral-sh/setup-uv` v5.4.2 → v10.3.3
+  (de 28/10/2026, presa pelo commit). A v10.4.0 do `setup-uv`, de 20/11, tinha 9 dias e ficou
+  para depois (ADR-0022). As outras actions já rodavam em Node 24. Conferido no código do
+  `checkout` v7: a trava nova contra PR de fork em `workflow_run` não pega o deploy, que só roda
+  depois de um push na `master`.
+- **Teste de carga do RNF02:** `backend/tools/teste_de_carga.py`, local e fora do CI. Sobe o
+  próprio backend com a IA desligada e sem chaves, no banco de teste, e mede 1 usuário e depois
+  100 ao mesmo tempo. Critério fixado antes de medir: tudo com 200, tudo registrado no banco e
+  p95 abaixo de 30 s. Resultado, num notebook: 2 000 de 2 000 com 200, 2 000 registradas, p95 de
+  775 ms (14 ms com 1 usuário, 55,6 vezes menos). `docs/avaliacoes/2026-11-29-carga.md`.
+- **O que eu esperava e não aconteceu:** o registro perdido em silêncio. O pool tem 15 conexões
+  e o registro tem teto de 2 s, e com 100 pedidos no ar eu contava com descarte. Não houve
+  nenhum: o servidor é um processo só, as análises saem uma atrás da outra, e a fila se forma
+  antes do banco.
+- **Documentos:** RNF02 de "não medido" para **parcial** em `docs/requisitos.md` (resumo e
+  métricas junto), atualização no item 24 da errata, adendo no ADR-0003 (só a primeira das duas
+  medições, com as bases ausentes e não mockadas) e o comando no `CLAUDE.md`.
+- **O que deu errado:** troquei as versões nos workflows com `sed`, que gravou os dois arquivos
+  com fim de linha LF numa cópia de trabalho em CRLF. O conteúdo do commit não mudaria, mas
+  desfiz antes de seguir.
+- **Conferência:** backend com `ruff`, `mypy` e 1 182 testes (106 de integração, 22 novos da
+  ferramenta de carga), cobertura de 96%; frontend com lint, `tsc` e 204 testes; infra com
+  `ruff`, `mypy` e 89 testes. O motor não mudou: `avaliar_corpus` não precisou rodar.
+- **Não verificado:** os workflows rodando com as versões novas. O `ci.yml` roda no push da
+  branch; o `deploy.yml` só roda na `master`, depois do merge. A carga na VM de produção (2
+  vCPUs), com a IA ligada ou atrás do Caddy e do Next. Uma rodada só: não sei quanto o número
+  varia entre rodadas.
+- **Pendente:** o ADR-0027 ainda cita o `setup-uv` v5.4.2; a `v10.4.0` do `setup-uv` e a
+  `v8.5.x` do Sonar, quando passarem dos 14 dias; a Wiki, que eu não conferi e pode ainda dizer
+  que o RNF02 não foi medido; o `docs/plano-de-execucao.md` previa Locust ou k6 com as bases
+  mockadas, e a medição saiu com o `httpx` que já estava no projeto e com as bases ausentes.
+- **Sonar no PR #39:** o CI passou inteiro e o Quality Gate reprovou, com a confiabilidade do
+  código novo em C. Era uma questão só, `python:S7487`, no `poll()` que a ferramenta de carga
+  faz dentro de uma função `async`. Falso positivo: o `poll()` não espera. Triagem `a18` no
+  `sonar-project.properties`, com a linha no ADR-0027; a ferramenta não mudou, para continuar
+  sendo a que mediu. Não verificado: o Quality Gate verde depois do push.

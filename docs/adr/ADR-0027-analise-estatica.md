@@ -233,6 +233,23 @@ Havia uma questão aberta, lida pela API pública, sem o token.
 Trocar o texto para `https://` foi considerado e recusado: a ferramenta ainda não rodou contra a
 API, e a troca poria uma suposição no lugar da forma documentada só para o analisador passar.
 
+## Triagem do PR #39: a ferramenta de carga (29/11/2026)
+
+O Quality Gate do PR reprovou por uma condição: a nota de confiabilidade do código novo saiu
+**C**, e o limite é A. As outras cinco passaram (cobertura do código novo em 100%, nenhum
+hotspot). Havia uma questão aberta, lida pela API pública, sem o token.
+
+| # | Regra | Onde | O que é | Classificação e justificativa | O que foi feito |
+|---|---|---|---|---|---|
+| 1 | `python:S7487` (maior) | `backend/tools/teste_de_carga.py` | `poll()` de um subprocesso dentro de uma função `async` | **Falso positivo.** A regra é contra chamada que trava o laço de eventos enquanto espera o subprocesso (`run`, `wait`, `communicate`). O `poll()` não espera: pergunta se o servidor que a ferramenta subiu ainda está de pé e volta na hora. Naquele ponto, depois da sondagem e antes do aquecimento, não há nenhum pedido no ar. | Ignorada nesse arquivo. |
+
+Tirar a questão pelo código foi considerado e recusado: bastaria levar a conferência para fora
+da função `async`, mas a ferramenta deixaria de ser a que produziu o relatório de 29/11/2026, e
+conferir a mudança pediria uma nova rodada de carga. Seria mudar o instrumento depois da medida
+só para o analisador passar. O custo da triagem é o de sempre: a regra fica calada no arquivo
+inteiro, e uma chamada de subprocesso que travasse de verdade, posta ali no futuro, não seria
+apontada.
+
 ## Consequências
 
 - **O "ignorada nesse arquivo" vale para a regra no arquivo inteiro**, não só para a linha da

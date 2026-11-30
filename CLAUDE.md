@@ -80,6 +80,10 @@ uv run python -m tools.testar_ia
 # roda no contêiner de produção, pelo comando do adendo do ADR-0028
 uv run python -m tools.testar_reputacao
 
+# teste de carga do RNF02 (ADR-0003), só LOCAL e fora do CI: sobe o próprio backend em
+# 127.0.0.1:8010, com a IA desligada e sem chaves, no banco de teste; relatório novo em docs/avaliacoes/
+uv run python -m tools.teste_de_carga
+
 # prints sintéticos (ADR-0023): PNGs em corpus/prints-gerados/ (ignorada pelo git), via Edge
 uv run python -m tools.gerar_prints                    # calibração (p01…p45)
 uv run python -m tools.avaliar_prints                  # leitura + análise, API real, fora do CI
@@ -133,8 +137,8 @@ verifyscan/
 │  ├─ plano-de-execucao.md
 │  ├─ diario.md            # log de sessões — vira capítulo da monografia
 │  ├─ deploy.md            # produção: deploy, voltar versão, backup, restauração, logs sem SSH
-│  ├─ avaliacoes/          # relatórios do avaliar_corpus e do avaliar_prints (AAAA-MM-DD-<modo>.md),
-│  │                       #   nunca sobrescritos
+│  ├─ avaliacoes/          # relatórios do avaliar_corpus, do avaliar_prints e do teste_de_carga
+│  │                       #   (AAAA-MM-DD-<modo>.md), nunca sobrescritos
 │  └─ adr/                 # ADR-000N-titulo.md
 ├─ corpus/
 │  ├─ casos/               # NNNN-slug.yaml: sintético, rotulado, anonimizado, divisão fixa
@@ -173,7 +177,8 @@ verifyscan/
 │  │                       #   da reputação de links); esquema só por aqui
 │  ├─ tools/               # avaliar_corpus + linha_de_base_motor.json (gate do CI, só calibração),
 │  │                       #   sortear_divisao, pii, testar_ia + amostras_ia.yaml, gerar_prints +
-│  │                       #   avaliar_prints + prints_sinteticos.yaml (só ids e variações)
+│  │                       #   avaliar_prints + prints_sinteticos.yaml (só ids e variações),
+│  │                       #   teste_de_carga (RNF02: só local, sem IA e sem chaves, banco de teste)
 │  └─ tests/
 │     └─ integracao/       # únicos testes com banco: Postgres de TEST_DATABASE_URL (§6)
 └─ frontend/

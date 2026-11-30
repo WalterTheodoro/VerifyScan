@@ -10,6 +10,7 @@ import {
   apagarHistorico,
   buscarHistorico,
   formatarDataHora,
+  formatarDataHoraComSegundos,
   type AnaliseDoHistorico,
   type Historico,
 } from "../../_lib/historico";
@@ -214,8 +215,10 @@ function ItemDoHistorico({
             aoCancelar={aoCancelar}
           />
         ) : (
-          // O nome acessível começa pelo texto visível (WCAG 2.5.3) e diz qual análise é.
-          <button type="button" onClick={aoPedirApagar} aria-label={`Apagar a análise de ${quando}`}
+          // O nome acessível começa pelo texto visível (WCAG 2.5.3) e diz qual análise é. Com os
+          // segundos: duas análises do mesmo minuto teriam o mesmo nome.
+          <button type="button" onClick={aoPedirApagar}
+            aria-label={`Apagar a análise de ${formatarDataHoraComSegundos(analise.created_at)}`}
             className={`${BOTAO} botao-secundario self-start`}>
             Apagar
           </button>

@@ -2,7 +2,8 @@
 
 A matriz de todos os requisitos do [RFC v1.1](RFC-VerifyScan-v1.1.pdf) (§2.3 e §2.4), mais os
 dois que a [errata](errata-rfc-v1.1.md) acrescentou (RF14 e RNF09). Para cada um: o que foi
-entregue e onde está a prova. Fechada em 27/11/2026.
+entregue e onde está a prova. Fechada em 27/11/2026; a linha do RNF02 mudou em 29/11/2026, com
+o teste de carga local.
 
 **Como ler a situação:**
 
@@ -41,7 +42,7 @@ automatizado", com a evidência que existe.
 | ID | Descrição (RFC) | Situação | Evidência |
 |---|---|---|---|
 | RNF01 | Tempo de resposta da análise inferior a 30 segundos | **Atendido** (errata 17) | Cada etapa tem um teto que a configuração não deixa subir; somados, o pior caso é ≈ 20,3 s no texto e ≈ 27 s no print. `backend/tests/test_config.py::test_timeout_da_ia_nao_passa_do_orcamento`, `backend/tests/test_api_analise_com_ia.py::test_ia_lenta_responde_com_o_motor`. Medido: 52 análises de texto com IA, a mais lenta em 5,1 s (`docs/avaliacoes/2026-10-27-com-ia-9.md`); em produção, no teste de 27/11/2026, texto em 4,9 s e print em 6,2 s (`docs/diario.md`). ADR-0002 |
-| RNF02 | Suportar no mínimo 100 usuários simultâneos sem degradação | **Não medido** (errata 24) | Não há teste de carga no repositório |
+| RNF02 | Suportar no mínimo 100 usuários simultâneos sem degradação | **Parcial** (errata 24) | Medido só em máquina local, com a IA desligada e sem as bases de reputação; **a VM de produção não foi medida**. Com 100 usuários simultâneos e 2 000 análises de texto: todas com resposta 200, todas registradas no banco, p95 de 775 ms (com 1 usuário, 14 ms). O critério foi fixado antes de medir. `docs/avaliacoes/2026-11-29-carga.md`. **Sem teste automatizado da carga:** a ferramenta roda fora do CI (`backend/tools/teste_de_carga.py`); o que ela garante antes de medir tem teste, `backend/tests/test_teste_de_carga.py`. ADR-0003 |
 | RNF03 | Autenticação segura, com senha criptografada (bcrypt) | **Atendido com desvio** (errata 9 e 10) | Hash Argon2id, e sessão em banco no lugar de JWT. `backend/tests/test_seguranca.py::test_hash_usa_argon2id_com_os_parametros_da_owasp`, `backend/tests/test_api_autenticacao.py::test_cookie_tem_os_atributos_do_adr`, `backend/tests/test_api_limites_login.py`. ADR-0013, ADR-0024 |
 | RNF04 | Comunicação entre frontend e backend via HTTPS | **Atendido com desvio** (errata 27) | HTTPS do navegador até o Caddy, com certificado automático e HSTS (`infra/Caddyfile`). Dentro da VM, do Caddy ao backend, HTTP na rede interna. `backend/tests/test_api_autenticacao.py::test_cookie_em_https_leva_o_prefixo_host`. **Sem teste automatizado do HTTPS em si:** conferido no ar em 27/11/2026 (HTTP redireciona com 308, TLS 1.3, HSTS de 1 ano; `docs/diario.md`). ADR-0029 |
 | RNF05 | Acessível em dispositivos móveis (design responsivo) | **Atendido** | **Sem teste automatizado.** As telas foram medidas em 320, 375, 390, 640, 768, 1024 e 1280 px durante o desenvolvimento, e os achados corrigidos (`docs/diario.md`, entradas da Fase 8, de 01/10 e 26/10/2026). ADR-0010 |
@@ -66,7 +67,7 @@ automatizado", com a evidência que existe.
 |---|---|---|
 | Tempo de resposta < 30 s | **Atendido** | A do RNF01 |
 | Precisão > 85% em casos reais | **Atendido no corpus sintético; não atestado em casos reais** (errata 14) | Na divisão de teste (52 casos), motor e IA juntos: precisão 93,3% (28/30; IC 95% de 78,7% a 98,2%) e recall 100% (28/28; IC 95% de 87,9% a 100%). `docs/avaliacoes/2026-10-27-com-ia-9.md`. O corpus é sintético, a medida é de 27/10/2026 (regras na versão 4; hoje, versão 6) e o limite de baixo do intervalo da precisão fica abaixo de 85%. ADR-0005, ADR-0021 |
-| 100 usuários simultâneos | **Não medido** (errata 24) | A do RNF02 |
+| 100 usuários simultâneos | **Parcial** (errata 24) | A do RNF02: só em máquina local, sem a IA |
 | NPS > 40 | **Não medido** (errata 24) | Não houve pesquisa com usuários |
 
 ## Resumo
@@ -74,7 +75,8 @@ automatizado", com a evidência que existe.
 | | Atendido | Atendido com desvio | Parcial | Não medido |
 |---|---|---|---|---|
 | Funcionais (14) | 6 | 7 | 1 | 0 |
-| Não funcionais (9) | 4 | 3 | 0 | 2 |
+| Não funcionais (9) | 4 | 3 | 1 | 1 |
 
-O que fica devendo, sem enfeite: o teste de carga do RNF02, um monitor que meça o RNF07, a
+O que fica devendo, sem enfeite: o teste de carga do RNF02 fora da máquina local (na VM de
+produção, e com os provedores reais ligados), um monitor que meça o RNF07, a
 pesquisa de satisfação, a análise do cabeçalho de e-mail e a medição com mensagens reais.
