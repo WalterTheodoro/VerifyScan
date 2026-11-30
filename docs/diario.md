@@ -3541,3 +3541,47 @@ Branch `chore/melhorias-finais`. Três itens pequenos, um commit cada.
   faz dentro de uma função `async`. Falso positivo: o `poll()` não espera. Triagem `a18` no
   `sonar-project.properties`, com a linha no ADR-0027; a ferramenta não mudou, para continuar
   sendo a que mediu. Não verificado: o Quality Gate verde depois do push.
+
+## 2026-11-30 — Cotas novas: 3 e 10 por dia, e o print vale 1
+
+Primeiro de seis itens finais antes da entrega (cotas, CSP só-relatório, `/metrics` pela VM,
+aviso do Sentry, várias fotos por análise e o `Server: Caddy` do 502), um PR cada. Branch
+`feat/cotas-novas`.
+
+- **O que mudou:** sem conta, 3 análises com IA por dia (eram 5); com conta, 10 (eram 25). Texto
+  e print gastam 1 cada (o print gastava 3). O teto global de US$ 1 por dia não mudou. Números e
+  contas no adendo do ADR-0024.
+- **No código:** os dois defaults do `Settings` e uma constante só, `UNIDADES_POR_ANALISE`. A
+  frase "Um print conta como 3" saiu da tela. O 429 do print ganhou frase nova, porque "limite de
+  prints" deixou de existir, e passou a dizer quanto a conta dá por dia para quem não entrou. Sem
+  migração: o banco guarda o que foi gasto, não o limite.
+- **Teste antes do código:** os testes de cota foram reescritos primeiro e falharam na importação
+  de `UNIDADES_POR_ANALISE`, que ainda não existia. Os testes do repositório de uso continuam
+  provando o limite com pedidos de mais de 1 unidade, de propósito: a conta do limite não pode
+  depender de toda análise valer 1.
+- **O que o diagnóstico não tinha visto:** dois testes de `test_eventos_de_dominio.py` usavam a
+  cota de 5 por tabela (um pelo `_servico` de `test_cota.py`, outro contando 6 análises) e um
+  terceiro contava com o print de 3 unidades não caber numa cota de 2. Quebraram na primeira
+  rodada e foram ajustados aos números novos.
+- **Custo:** o pior caso por pessoa subiu, mesmo com menos análises: 3 prints sem conta são
+  ≈ US$ 0,0038 por dia (eram ≈ 0,0022) e 10 com conta, ≈ US$ 0,0126 (eram ≈ 0,011). A cota
+  deixou de acompanhar o custo do print; quem segura o gasto é o teto global.
+- **Quem já gastou no dia do deploy:** quem passou do limite novo fica sem IA até a meia-noite,
+  com o aviso de sempre. Ninguém fica negativo.
+- **Conferência:** backend com `ruff`, `mypy` e 1 184 testes, com os de integração, cobertura de
+  96%; frontend com lint e 204 testes; infra com `ruff`, `mypy` e 89 testes. O motor não mudou:
+  `avaliar_corpus` não precisou rodar.
+- **Não verificado:** as cotas novas em produção, depois do deploy. O `alembic check` local
+  acusou o banco de desenvolvimento atrás das migrações; não é desta mudança, que não tem
+  migração, e o banco de teste está em dia (os testes de integração passaram).
+- **Documentos:** adendo no ADR-0024, `docs/requisitos.md`, item 21 da errata,
+  `docs/user-stories.md` (US-07 e US-13) e `.env.example`. Na Wiki, `Fluxos-de-Negocio.md`, a
+  publicar no fim dos seis itens.
+- **Pendente:**
+  - **`npm audit`, 7 avisos moderados** (GHSA-g3hv-75wg-m249, no `minimatch` que chega pelo
+    `typescript-eslint` 8.68.0, só no lint). A correção é o `typescript-eslint` 8.73.0, publicado
+    em 16/11/2026 às 17:07 UTC. Com `--before=2026-11-16` o npm ainda resolve a 8.72.2,
+    vulnerável: a data corta à meia-noite. **Fica para 01/12/2026, com `--before=2026-11-17`**
+    (ADR-0022), sem `--force` e sem versão major.
+  - Os outros cinco itens, na ordem: CSP só-relatório, `/metrics` pela VM, aviso do Sentry,
+    várias fotos por análise e o `Server: Caddy` do 502.

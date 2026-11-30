@@ -26,7 +26,8 @@ projeto. O login também não limitava tentativas, e cada verificação Argon2id
 
 ## Decisão
 
-**1. Cota diária de IA, em unidades: texto 1, print 3.**
+**1. Cota diária de IA, em unidades: texto 1, print 3.** *(Números trocados em 30/11/2026: 3 e
+10 por dia, e o print vale 1. Ver o adendo no fim.)*
 - Sem conta, 5 por dia; com conta, 25. O dia vira à meia-noite de America/Sao_Paulo
   (`app/core/relogio.py`, com o `tzdata` declarado: o Windows não tem banco de fusos e a imagem do
   Render não garante um).
@@ -238,3 +239,67 @@ de cada análise foi 4, 3, 2, 4, 3, 1, 2, 1, 0. São duas contagens estáveis e 
   - com conta, a cota de 25 funciona (medido em 15/11: `ia_restantes_hoje` 24, exclusão da conta 204,
     login depois 401).
 - **Segue pendente** o teste de caixa-preta do `X-Forwarded-For` forjado.
+
+## Adendo — 30/11/2026: cotas novas, e o print passa a valer 1
+
+**O que mudou.** Os números do item 1 da decisão. O resto do ADR vale como está.
+
+| | Antes | Agora |
+|---|---|---|
+| Sem conta | 5 unidades por dia | 3 análises por dia |
+| Com conta | 25 unidades por dia | 10 análises por dia |
+| Um texto gasta | 1 | 1 |
+| Um print gasta | 3 | 1 |
+| Teto global de gasto | US$ 1 por dia | US$ 1 por dia |
+
+**Por quê.** Reduzir o custo do uso comum e o risco de abuso com o site aberto ao público, perto
+do Demo Day, sem prejudicar o uso normal: quem confere uma mensagem suspeita costuma analisar
+poucas por dia. Com o print passando a gastar 1, quem não tem conta continua podendo analisar 3
+prints, em vez de 1 só. O pior caso por pessoa sobe um pouco para quem gasta tudo em print, e o
+teto global de US$ 1 por dia continua sendo o limite do gasto.
+
+- **No código:** os defaults de `IA_COTA_SEM_CONTA` e `IA_COTA_COM_CONTA` no `Settings` (os `le=`
+  continuam 200 e 500, para a cota poder subir num evento) e uma constante só,
+  `UNIDADES_POR_ANALISE = 1`, no lugar de `UNIDADES_TEXTO` e `UNIDADES_PRINT`.
+- **Na tela:** "Restam N análises com IA hoje" deixa de dizer "Um print conta como 3". O número
+  que o backend manda já é o de análises.
+- **O 429 do print** muda de frase. Sem custo próprio, o print não tem um limite só dele: "Você
+  usou as análises com IA de hoje, e o print precisa dela para ser lido. Copie e cole o texto da
+  mensagem, que ainda pode ser analisado." Para quem não entrou, termina com "Com uma conta, são
+  10 por dia.", como o aviso do texto já fazia.
+- **Sem migração.** O `uso_diario` guarda só o que foi gasto; o limite vem do `Settings` a cada
+  reserva.
+
+**Custo máximo por pessoa por dia**, pelo custo médio do ADR-0023 (US$ 0,00126 por print,
+US$ 0,00043 por texto):
+
+- sem conta, 3 prints: ≈ **US$ 0,0038** (antes, ≈ US$ 0,0022);
+- com conta, 10 prints: ≈ **US$ 0,0126** (antes, ≈ US$ 0,011).
+
+**O pior caso por pessoa subiu, mesmo com menos análises.** A cota contava o print como 3 porque
+ele custa cerca de 3 vezes um texto; valendo 1, quem gasta tudo em print custa mais do que antes.
+A cota deixou de acompanhar o custo. Quem segura o dinheiro continua sendo o teto global, que não
+mudou: US$ 1 por dia são cerca de 79 contas gastando tudo em print (antes, cerca de 95).
+
+**No dia em que a mudança entra no ar.** A reserva soma 1 ao que a chave já gastou no dia e
+compara com o limite novo:
+
+- quem já passou do limite novo fica sem IA até a meia-noite de São Paulo, com o aviso de sempre
+  (com conta e 12 gastas: bloqueada; sem conta e 2 gastas: tem mais 1);
+- o que foi gasto com print antes do deploy continua contando 3;
+- ninguém fica com saldo negativo: o "restam" é `max(0, limite - gastas)`.
+
+**Consequências:**
+
+- a medição do adendo de 15/11 (cota anônima dobrada em rede com IPv4 e IPv6) passa a ser um teto
+  efetivo de 6 análises, e não de 10;
+- os números antigos seguem escritos no item 1 da decisão, como registro do que foi medido em
+  15/11.
+
+**Testes:** `backend/tests/test_cota.py` (`test_sem_conta_sao_3_analises_por_dia`,
+`test_com_conta_sao_10_analises_por_dia`, `test_toda_analise_custa_1_unidade_texto_ou_print`) e
+`backend/tests/test_api_analise_cota.py`
+(`test_print_gasta_1_como_o_texto_e_sem_cota_e_recusado_com_429`,
+`test_print_sem_cota_com_conta_nao_oferece_conta`); `frontend/app/_lib/cota.test.ts`.
+
+**Não verificado:** as cotas novas em produção, depois do deploy.

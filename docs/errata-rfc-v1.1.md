@@ -403,10 +403,13 @@ Trocar "Usuários não autenticados podem realizar até 1 análise por sessão" 
 autenticados têm acesso a análises ilimitadas e ao histórico" por:
 
 > Qualquer pessoa pode analisar quantas mensagens quiser, com ou sem conta. O que tem limite é
-> a parte feita pela IA: 5 unidades por dia sem conta e 25 com conta (um texto gasta 1, um print
-> gasta 3), e um teto de gasto diário somando todo mundo. Acabada a cota, o texto continua sendo
+> a parte feita pela IA: 3 análises por dia sem conta e 10 com conta (texto ou print, cada uma
+> vale 1), e um teto de gasto diário somando todo mundo. Acabada a cota, o texto continua sendo
 > analisado só pelo motor, com aviso; o print, que depende da IA, é recusado com a orientação de
 > colar o texto. O histórico é de quem tem conta.
+
+Atualizado em 30/11/2026: até então eram 5 e 25 unidades por dia, com o print gastando 3
+(adendo do ADR-0024).
 
 **Por quê:** "sessão" não existe para quem não tem conta, e limitar a uma análise mandaria
 embora justamente a pessoa que o produto quer atender. O que precisa de limite é o que custa
