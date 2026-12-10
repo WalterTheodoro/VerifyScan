@@ -1,8 +1,9 @@
 // O print antes de sair do navegador (fatia 9, ADR-0023): reduzir às dimensões que a Anthropic
 // processa sem reduzir de novo, e reencodar pelo canvas em JPEG. O canvas desenha só os pixels:
-// o arquivo que sai não tem EXIF (que pode trazer o GPS de onde a foto foi tirada) nem XMP. Mesmo
-// assim, `temMetadados` confere os bytes antes do envio, e a tela recusa enviar se sobrar algum.
-// O backend reencoda de novo com o Pillow: são duas barreiras.
+// o EXIF da foto (que pode trazer o GPS de onde ela foi tirada) e o XMP ficam para trás. O Safari
+// do iPhone grava um EXIF próprio no JPEG que sai, então `semMetadados` tira os segmentos APPn
+// desse JPEG. Mesmo assim, `temMetadados` confere os bytes antes do envio, e a tela recusa enviar
+// se sobrar algum. O backend reencoda de novo com o Pillow: são duas barreiras.
 //
 // Este arquivo não importa nada: o teste roda no Node direto (type stripping), como o do
 // `servidor.ts`. O que depende do navegador (canvas, createImageBitmap) só roda dentro de
@@ -171,6 +172,58 @@ function webpTemMetadados(bytes: Uint8Array): boolean {
   return false;
 }
 
+/** Tira de um JPEG os segmentos APP1 a APPF, onde moram o EXIF e o XMP, e mantém o APP0 (JFIF) e
+ *  o resto do cabeçalho. Do SOS em diante são os pixels: copia sem olhar. O que não é JPEG, ou
+ *  tem a estrutura quebrada, volta como veio: aqui nunca se corrompe a imagem, e quem decide se
+ *  ela pode sair é o `temMetadados`, logo depois. O `<ArrayBuffer>` no tipo é o que o `Blob` da
+ *  miniatura exige: bytes em memória comum, não compartilhada. */
+export function semMetadados(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    return bytes;
+  }
+  const mantidos: Uint8Array[] = [bytes.subarray(0, 2)];
+  let tirouAlgum = false;
+  let posicao = 2;
+  while (posicao + 2 <= bytes.length && bytes[posicao] === 0xff) {
+    const marcador = bytes[posicao + 1];
+    if (marcador === 0xda || marcador === 0xd9) {
+      if (!tirouAlgum) {
+        return bytes;
+      }
+      mantidos.push(bytes.subarray(posicao));
+      return juntar(mantidos);
+    }
+    if (posicao + 4 > bytes.length) {
+      return bytes;
+    }
+    const tamanho = (bytes[posicao + 2] << 8) | bytes[posicao + 3];
+    const fim = posicao + 2 + tamanho;
+    // O tamanho conta os próprios 2 bytes: menor que isso, ou além do arquivo, não é um segmento.
+    if (tamanho < 2 || fim > bytes.length) {
+      return bytes;
+    }
+    if (marcador >= 0xe1 && marcador <= 0xef) {
+      tirouAlgum = true;
+    } else {
+      mantidos.push(bytes.subarray(posicao, fim));
+    }
+    posicao = fim;
+  }
+  // Marcador sem 0xFF, ou o arquivo acabou antes do SOS: não mexe.
+  return bytes;
+}
+
+function juntar(partes: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  const total = partes.reduce((soma, parte) => soma + parte.length, 0);
+  const saida = new Uint8Array(total);
+  let posicao = 0;
+  for (const parte of partes) {
+    saida.set(parte, posicao);
+    posicao += parte.length;
+  }
+  return saida;
+}
+
 /** Base64 dos bytes, em pedaços: `String.fromCharCode(...bytes)` de uma vez estoura a pilha com
  *  um print de 1 MB. */
 export function paraBase64(bytes: Uint8Array): string {
@@ -238,7 +291,9 @@ export async function prepararImagem(arquivo: File): Promise<ImagemPreparada> {
   if (!blob) {
     throw new ImagemRecusada("Seu navegador não conseguiu preparar a imagem. Tente outro print.");
   }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
+  // O canvas só leva os pixels, mas o Safari do iPhone grava um EXIF dele mesmo no JPEG que sai.
+  // Não é o da foto (esse ficou para trás no canvas): tiramos em vez de recusar.
+  const bytes = semMetadados(new Uint8Array(await blob.arrayBuffer()));
   // Imagem cheia de detalhe pode sair do canvas maior que o limite: não vale a pena enviar.
   if (bytes.length > ARQUIVO_MAX_BYTES) {
     throw new ImagemRecusada(GRANDE_DEMAIS);
@@ -251,7 +306,8 @@ export async function prepararImagem(arquivo: File): Promise<ImagemPreparada> {
   }
   return {
     bytes,
-    miniatura: URL.createObjectURL(blob),
+    // Dos bytes já limpos, não do blob do canvas: a miniatura é a imagem que vai ser enviada.
+    miniatura: URL.createObjectURL(new Blob([bytes], { type: blob.type })),
     nome: arquivo.name || "print colado",
     largura,
     altura,

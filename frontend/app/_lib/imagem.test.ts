@@ -17,6 +17,7 @@ import {
   TOKENS_MAX,
   paraBase64,
   prepararImagem,
+  semMetadados,
   tamanhoAlvo,
   temMetadados,
   tokensDaImagem,
@@ -52,7 +53,7 @@ function chunkPng(tipo: string, dados: number[]): number[] {
   return [n >>> 24, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff, ...texto(tipo), ...dados, 0, 0, 0, 0];
 }
 
-function png(...chunks: number[][]): Uint8Array {
+function png(...chunks: number[][]): Uint8Array<ArrayBuffer> {
   const ihdr = chunkPng("IHDR", [0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
   return new Uint8Array([
     ...texto("\x89PNG\r\n\x1a\n"),
@@ -69,7 +70,7 @@ function chunkWebp(tipo: string, dados: number[]): number[] {
   return [...texto(tipo), n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, n >>> 24, ...dados, ...enchimento];
 }
 
-function webp(...chunks: number[][]): Uint8Array {
+function webp(...chunks: number[][]): Uint8Array<ArrayBuffer> {
   const corpo = [...texto("WEBP"), ...chunkWebp("VP8 ", [1, 2, 3, 4]), ...chunks.flat()];
   const n = corpo.length;
   return new Uint8Array([...texto("RIFF"), n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, n >>> 24, ...corpo]);
@@ -106,6 +107,81 @@ describe("temMetadados", () => {
 
   test("formato desconhecido conta como tem: na dúvida, não envia", () => {
     assert.equal(temMetadados(new Uint8Array(texto("GIF89a"))), true);
+  });
+});
+
+/** Do SOS em diante: os "pixels" do JPEG montado aqui. */
+function aPartirDoSos(bytes: Uint8Array): Uint8Array {
+  for (let i = 0; i + 1 < bytes.length; i++) {
+    if (bytes[i] === 0xff && bytes[i + 1] === 0xda) {
+      return bytes.subarray(i);
+    }
+  }
+  throw new Error("JPEG de teste sem SOS");
+}
+
+describe("semMetadados", () => {
+  test("tira o EXIF (e o GPS dentro) do JPEG", () => {
+    const limpo = semMetadados(jpeg(EXIF_COM_GPS));
+    assert.equal(temMetadados(limpo), false);
+    assert.deepEqual(limpo, jpeg());
+  });
+
+  test("tira o XMP do JPEG", () => {
+    const limpo = semMetadados(jpeg(XMP));
+    assert.equal(temMetadados(limpo), false);
+    assert.deepEqual(limpo, jpeg());
+  });
+
+  test("tira do APP1 ao APPF e mantém o APP0 e o resto do cabeçalho", () => {
+    const tabela = segmento(0xdb, [0, 1, 2, 3]);
+    const app2 = segmento(0xe2, texto("ICC_PROFILE\0"));
+    const appF = segmento(0xef, texto("qualquer coisa"));
+    assert.deepEqual(semMetadados(jpeg(EXIF_COM_GPS, tabela, app2, XMP, appF)), jpeg(tabela));
+  });
+
+  test("JPEG só com o APP0/JFIF sai com exatamente os mesmos bytes", () => {
+    assert.deepEqual(semMetadados(jpeg()), jpeg());
+  });
+
+  test("do SOS em diante nada muda, nem o que parece um segmento de EXIF", () => {
+    // Depois do SOS vêm os pixels: uma sequência igual a um APP1 ali não é metadado.
+    const original = new Uint8Array([...jpeg(EXIF_COM_GPS), ...EXIF_COM_GPS, 0xff, 0xd9]);
+    const limpo = semMetadados(original);
+    assert.ok(limpo.length < original.length, "o EXIF do cabeçalho saiu");
+    assert.deepEqual(aPartirDoSos(limpo), aPartirDoSos(original));
+  });
+
+  test("PNG e WebP passam intactos, mesmo com metadados: só o JPEG é remontado", () => {
+    for (const imagem of [
+      png(),
+      png(chunkPng("eXIf", texto("MM\0*"))),
+      webp(),
+      webp(chunkWebp("EXIF", texto("MM\0*"))),
+    ]) {
+      assert.deepEqual(semMetadados(imagem), new Uint8Array(imagem));
+    }
+  });
+
+  test("bytes truncados ou malformados passam intactos, sem erro", () => {
+    const inteiro = jpeg(EXIF_COM_GPS);
+    const semFf = jpeg(EXIF_COM_GPS);
+    semFf[20] = 0x00; // onde começaria o EXIF, depois do SOI (2 bytes) e do JFIF (18)
+    const tamanhoImpossivel = jpeg(EXIF_COM_GPS);
+    tamanhoImpossivel.set([0x00, 0x01], 22); // menor que os 2 bytes do próprio campo
+    for (const estragado of [
+      new Uint8Array([]),
+      new Uint8Array([0xff, 0xd8]),
+      new Uint8Array([0xff, 0xd8, 0xff]),
+      new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0x00]),
+      inteiro.slice(0, 30), // cortado no meio do EXIF: o tamanho estoura o arquivo
+      inteiro.slice(0, inteiro.length - 14), // cortado antes do SOS: o cabeçalho não termina
+      semFf,
+      tamanhoImpossivel,
+      new Uint8Array(texto("GIF89a")),
+    ]) {
+      assert.deepEqual(semMetadados(estragado), new Uint8Array(estragado));
+    }
   });
 });
 
@@ -177,9 +253,34 @@ test("prepararImagem reduz ao tamanho da Anthropic e devolve o JPEG sem metadado
   assert.equal(preparada.miniatura, "blob:miniatura");
 });
 
-test("prepararImagem recusa enviar se o canvas devolver EXIF", async () => {
+test("prepararImagem tira o EXIF que o próprio navegador grava (Safari no iPhone) e envia", async () => {
   fingirNavegador(jpeg(EXIF_COM_GPS), []);
-  await assert.rejects(prepararImagem(arquivo()), ImagemRecusada);
+  let daMiniatura: Blob | undefined;
+  globais.URL = {
+    createObjectURL: (blob: Blob) => {
+      daMiniatura = blob;
+      return "blob:miniatura";
+    },
+  };
+
+  const preparada = await prepararImagem(arquivo());
+
+  assert.equal(temMetadados(preparada.bytes), false);
+  assert.deepEqual(preparada.bytes, jpeg());
+  // A miniatura é a imagem que vai ser enviada, não a que saiu do canvas.
+  assert.ok(daMiniatura);
+  assert.deepEqual(new Uint8Array(await daMiniatura.arrayBuffer()), preparada.bytes);
+});
+
+test("prepararImagem recusa enviar se sobrar metadado depois da limpeza", async () => {
+  const exifSemFimDoCabecalho = jpeg(EXIF_COM_GPS).slice(0, -14); // malformado: não é remontado
+  const pngComExif = png(chunkPng("eXIf", texto("MM\0*"))); // não é JPEG
+  for (const saida of [exifSemFimDoCabecalho, pngComExif]) {
+    fingirNavegador(saida, []);
+    const recusa = prepararImagem(arquivo());
+    await assert.rejects(recusa, ImagemRecusada);
+    await assert.rejects(recusa, /dados escondidos/);
+  }
 });
 
 test("prepararImagem recusa o que não é PNG, JPEG nem WebP", async () => {
