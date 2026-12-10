@@ -70,7 +70,8 @@ falha: o resultado do motor sobre a transcrição, como no texto (invariante 3).
   numa imagem nova que nasce sem o `info` da original (EXIF, XMP, comentário, ICC).
 
 **5. No navegador.** O mesmo tamanho, pelo canvas, em JPEG 0,9: o canvas desenha só os pixels.
-Antes de enviar, `temMetadados` confere EXIF e XMP nos bytes e recusa enviar se sobrar algum.
+Do JPEG que sai, `semMetadados` tira os segmentos APP1 a APPF (limpeza de 10/12/2026, ver o
+adendo). Só então `temMetadados` confere EXIF e XMP nos bytes e recusa enviar se sobrar algum.
 
 **6. Persistência (migração 0006).**
 - `tipo_input` aceita `imagem`.
@@ -164,7 +165,8 @@ salvo ou só número, com e sem o aviso, primeira mensagem ou em andamento, clar
   aplicativo sem o canal.
 - Os prints sintéticos são todos de casos `autor: claude` (viés de autoria, ADR-0021).
 - O Edge entrega o JPEG do canvas com um perfil de cor ICC próprio. Não é dado pessoal, e o backend
-  o tira; o `temMetadados` confere só EXIF e XMP, onde mora o GPS.
+  o tira; o `temMetadados` confere só EXIF e XMP, onde mora o GPS. *(Desde 10/12/2026 o
+  navegador já tira esse perfil antes do envio. Ver o adendo.)*
 - A imagem vai para a Anthropic (Estados Unidos) só para ser lida, com as regras de retenção da
   mensagem (ADR-0020). O aviso aparece na tela antes do botão e em `/privacidade`.
 - Um caso do corpus (0035) usa um caractere invisível que inverte o texto na tela; a leitura
@@ -263,3 +265,48 @@ foi salva no seu histórico por 7 dias…"), que confirma o que acabou de aconte
   de "avisa antes de enviar".
 - A sugestão de recortar o print só aparece em `/privacidade`. Quem não abre a página pode enviar
   o print inteiro, com dados de terceiros que não precisava mandar.
+
+## Adendo — 10/12/2026: o navegador tira os metadados em vez de recusar
+
+**O que mudou.** O item 5 da decisão. O resto do ADR vale como está.
+
+**O que se viu.** No iPhone, a análise por print não funcionava: a imagem era recusada antes de
+sair do navegador, com "Não conseguimos tirar os dados escondidos desta imagem, então ela não
+foi enviada".
+
+**Causa apontada.** O Safari do iPhone grava um segmento APP1/Exif próprio no JPEG que sai do
+canvas. O `temMetadados` achava esse EXIF, e o `prepararImagem` recusava o envio. Esse EXIF é do
+encoder, não da foto: os metadados da original já se perdem no canvas, que só carrega pixels.
+Recusar, ali, não protegia ninguém e bloqueava o print no aparelho.
+
+**Decisão.** No navegador, o fluxo passa a ter três passos, nesta ordem:
+
+1. **O canvas reencoda** em JPEG 0,9, no mesmo tamanho, como antes.
+2. **`semMetadados` limpa** (`frontend/app/_lib/imagem.ts`): remonta o JPEG sem os segmentos
+   APP1 a APPF. Ficam o APP0/JFIF, o resto do cabeçalho e tudo a partir do SOS, sem alteração.
+3. **`temMetadados` confere** o que sobrou e recusa o envio, com a mesma frase, se ainda houver
+   EXIF ou XMP. Ele não mudou: é a rede de segurança da limpeza.
+
+- **Na dúvida, a limpeza não mexe.** O que não é JPEG, ou tem a estrutura quebrada (marcador sem
+  `0xFF`, tamanho que estoura o arquivo), volta como veio. A função nunca corrompe a imagem, e
+  quem decide se ela pode sair é o passo 3.
+- **O tamanho e a miniatura usam os bytes já limpos.** O limite de 5 MB é conferido depois da
+  limpeza, e a miniatura mostra a imagem que vai ser enviada, não a que saiu do canvas.
+
+**A garantia de privacidade não mudou.** Continuam duas barreiras. O navegador não envia JPEG
+com EXIF ou XMP; a diferença é que agora ele limpa antes de recusar. E o backend reencoda com o
+Pillow, numa imagem nova que nasce sem o `info` da original (item 4): é a segunda barreira, e
+vale também para quem chama a API direto.
+
+**Consequências.**
+
+- O perfil de cor ICC que o Edge põe no JPEG do canvas é um APP2, e agora sai já no navegador.
+  O que chega à Anthropic não muda, porque o backend já o tirava; muda a miniatura, que passa a
+  ser mostrada sem o perfil. O efeito na tela não foi conferido.
+- A limpeza só remonta JPEG. Se o canvas devolver outro formato com EXIF ou XMP, a recusa
+  continua, como antes.
+- Testes em `frontend/app/_lib/imagem.test.ts`: o EXIF com GPS e o XMP saem; o JPEG só com JFIF
+  sai com os mesmos bytes; nada muda a partir do SOS; PNG, WebP e bytes truncados ou malformados
+  passam intactos; e a recusa continua quando sobra metadado.
+- **Não verificado: em iPhone de verdade.** Os testes usam um canvas falso. Provam a remoção,
+  não que o EXIF do Safari era a causa. Só o teste no aparelho, depois do deploy, fecha isso.

@@ -3665,3 +3665,46 @@ desde a mudança para a VM, o `/metrics` não era alcançável de lugar nenhum.
   `Deploy.md`, a publicar no fim.
 - **Pendente:** os outros três itens (aviso do Sentry, várias fotos por análise e o
   `Server: Caddy` do 502); o `npm audit`, em 01/12.
+
+## 2026-12-10 — O print não saía do iPhone
+
+A análise por print não funcionava no iPhone: a imagem era recusada antes de sair do navegador.
+
+- **O sintoma:** o aviso na tela era "Não conseguimos tirar os dados escondidos desta imagem,
+  então ela não foi enviada".
+- **A causa apontada:** o Safari, ao reencodar a imagem no canvas, grava um segmento APP1/Exif
+  próprio no JPEG de saída. O `temMetadados` achava esse Exif e o `prepararImagem` recusava o
+  envio. O Exif é do encoder do Safari, não da foto: os metadados da original já tinham se
+  perdido no canvas, que só carrega pixels.
+- **O conserto:** `semMetadados`, em `frontend/app/_lib/imagem.ts`, remonta o JPEG sem os
+  segmentos APP1 a APPF antes do envio. Ficam o APP0/JFIF, o resto do cabeçalho e tudo a partir
+  do SOS, sem alteração. O que não é JPEG, ou tem a estrutura quebrada (marcador sem `0xFF`,
+  tamanho que estoura o arquivo), volta como veio: a função nunca corrompe a imagem.
+- **A rede de segurança:** o `temMetadados` ficou como estava e roda depois da limpeza, com a
+  mesma frase de recusa. Se sobrar EXIF ou XMP, a imagem continua sem sair.
+- **A miniatura:** passou a sair dos bytes limpos, e não do blob do canvas. A pessoa vê a imagem
+  que vai ser enviada.
+- **Teste antes do código:** os testes novos de `frontend/app/_lib/imagem.test.ts` foram
+  escritos primeiro, e 8 falharam até a implementação entrar. Cobrem o EXIF com GPS, o XMP, o
+  APP2 e o APPF, o JPEG só com JFIF (sai com os mesmos bytes), o trecho a partir do SOS (com uma
+  sequência igual a um APP1 no meio dos "pixels"), PNG e WebP intactos e bytes truncados ou
+  malformados.
+- **O teste que mudou de sentido:** "recusa enviar se o canvas devolver EXIF" provava o
+  comportamento que saiu. Virou dois: o canvas devolve EXIF e a imagem sai limpa, com a
+  miniatura igual aos bytes enviados; e a recusa continua quando sobra metadado (JPEG malformado
+  com EXIF, ou PNG com eXIf).
+- **O que mudou no caminho:** a assinatura pedida era `Uint8Array` puro, e o `tsc` recusou o
+  `Blob` da miniatura feito desses bytes. Ficou `Uint8Array<ArrayBuffer>` na entrada e na saída,
+  e os auxiliares `png()` e `webp()` do teste ganharam o mesmo tipo que o `jpeg()` já tinha.
+- **Conferência:** frontend com lint, `tsc --noEmit` e 212 testes (eram 204); cobertura geral de
+  60,7% e `imagem.ts` em 95,8%. O backend e a infra não mudaram.
+- **Não verificado:** nenhum teste em iPhone de verdade. A prova é com um canvas falso, que
+  valida a remoção, mas não confirma que o Exif do Safari era a causa. Só o teste no aparelho,
+  depois do deploy, fecha isso.
+- **Limite que fica:** a limpeza no navegador só remonta JPEG e só tira os segmentos APPn. A
+  segunda barreira continua sendo o reencode do Pillow no backend.
+- **Documentos:** adendo de 10/12/2026 no `docs/adr/ADR-0023-analise-de-print.md`, com o item 5
+  da decisão atualizado para o fluxo novo (o canvas reencoda, `semMetadados` limpa,
+  `temMetadados` confere) e uma nota na limitação do perfil ICC do Edge, que agora sai já no
+  navegador.
+- **Pendente:** o teste no iPhone, depois do deploy.
