@@ -3707,3 +3707,27 @@ A análise por print não funcionava no iPhone: a imagem era recusada antes de s
   da decisão atualizado para o fluxo novo (o canvas reencoda, `semMetadados` limpa,
   `temMetadados` confere) e uma nota na limitação do perfil ICC do Edge, que agora sai já no
   navegador.
+
+## 2026-12-15 — Cotas elevadas em produção para o Demo Day
+
+O Demo Day é hoje e amanhã (15 e 16/12/2026). No evento, a sala inteira sai por um IP só, e a
+cota sem conta, de 3 por dia, acabaria nas três primeiras análises de qualquer visitante.
+
+- **O que mudou:** só o `infra/compose.yml`. No serviço `backend`, três variáveis, com o
+  comentário de que são temporárias: `IA_COTA_SEM_CONTA: "100"`, `IA_COTA_COM_CONTA: "100"` e
+  `IA_TETO_GASTO_DIARIO_USD: "3.00"`.
+- **O que não mudou:** os padrões do `backend/app/core/config.py`, que continuam 3, 10 e 1.00. A
+  decisão registrada é a do adendo de 30/11; o que sobe é só o ambiente de produção, durante o
+  evento. Nenhum código mudou: os três valores cabem nos `le=` que já existiam (200, 500 e 20),
+  deixados com folga para este dia.
+- **Custo:** quem segura o gasto continua sendo o teto global, agora em US$ 3 por dia. Pelo custo
+  médio do ADR-0023, são cerca de 2 380 prints ou 6 970 textos.
+- **Conferência:** o `docker compose config`, com o `infra/compose.yml` e o ambiente do teste da
+  cadeia de IP, mostra as três variáveis no backend; o `Settings`, carregado com os três
+  valores, aceita e devolve 100, 100 e 3.00. O teste da cadeia de IP do CI não depende da cota
+  da IA (roda com ela desligada e mede o limite de contas novas por IP). As suítes não rodaram:
+  nenhum código mudou.
+- **Não verificado:** os valores novos em produção, depois do deploy.
+- **Documentos:** adendo de 15/12/2026 no ADR-0024.
+- **Pendente:** depois do Demo Day (a partir de 17/12/2026), tirar as três variáveis do
+  `infra/compose.yml` e publicar, para as cotas e o teto voltarem a 3, 10 e 1.00.

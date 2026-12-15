@@ -303,3 +303,32 @@ compara com o limite novo:
 `test_print_sem_cota_com_conta_nao_oferece_conta`); `frontend/app/_lib/cota.test.ts`.
 
 **Não verificado:** as cotas novas em produção, depois do deploy.
+
+## Adendo — 15/12/2026: cotas elevadas em produção, só durante o Demo Day
+
+**O que mudou.** Só o ambiente de produção, em 15 e 16/12/2026. Três variáveis entraram no
+serviço `backend` do `infra/compose.yml`:
+
+| | Padrão do código | Em produção, no Demo Day |
+|---|---|---|
+| `IA_COTA_SEM_CONTA` | 3 análises por dia | 100 |
+| `IA_COTA_COM_CONTA` | 10 análises por dia | 100 |
+| `IA_TETO_GASTO_DIARIO_USD` | US$ 1,00 por dia | US$ 3,00 |
+
+**Por quê.** No evento, a sala inteira sai por um IP só, e a cota sem conta é contada por IP: com
+3 por dia, ela acabaria nas três primeiras análises de qualquer visitante, e os seguintes veriam
+só o texto do motor. É o caso previsto nas consequências deste ADR ("aumentar
+`IA_COTA_SEM_CONTA` naquela data") e o motivo de os `le=` terem folga.
+
+- **Os padrões do código não mudaram.** O `backend/app/core/config.py` continua com 3, 10 e
+  1.00, e a decisão registrada segue sendo a do adendo de 30/11/2026. Os três valores cabem nas
+  travas que já existiam (`le=` de 200, 500 e 20): nenhum código mudou.
+- **Quem segura o dinheiro continua sendo o teto global**, agora em US$ 3 por dia. Pelo custo
+  médio do ADR-0023, são cerca de 2 380 prints ou 6 970 textos num dia.
+- **Sem migração.** O limite vem do `Settings` a cada reserva; o que já foi gasto no dia continua
+  contando.
+- **Voltam depois do evento.** As três linhas saem do `infra/compose.yml`, e o deploy seguinte
+  devolve os padrões. Nesse dia, quem já tiver passado de 3 (ou de 10, com conta) fica sem IA até
+  a meia-noite de São Paulo, com o aviso de sempre.
+
+**Não verificado:** os valores novos em produção, depois do deploy.
