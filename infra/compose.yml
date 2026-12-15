@@ -87,6 +87,11 @@ services:
       # Desligar a IA sem publicar código novo: trocar para "false" aqui e fazer o deploy.
       IA_ATIVADA: "true"
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?defina ANTHROPIC_API_KEY}
+      # TEMPORÁRIAS, do Demo Day de 15 e 16/12/2026: a sala inteira sai por um IP só. Depois do
+      # evento, apagar as três linhas: os valores voltam ao default do Settings (3, 10 e 1.00).
+      IA_COTA_SEM_CONTA: "100"
+      IA_COTA_COM_CONTA: "100"
+      IA_TETO_GASTO_DIARIO_USD: "3.00"
       # Opcionais: vazias, o recurso fica desligado (reputação de links, /metrics, Sentry).
       SAFE_BROWSING_API_KEY: ${SAFE_BROWSING_API_KEY:-}
       VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
