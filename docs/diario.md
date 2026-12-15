@@ -3672,7 +3672,7 @@ A análise por print não funcionava no iPhone: a imagem era recusada antes de s
 
 - **O sintoma:** o aviso na tela era "Não conseguimos tirar os dados escondidos desta imagem,
   então ela não foi enviada".
-- **A causa apontada:** o Safari, ao reencodar a imagem no canvas, grava um segmento APP1/Exif
+- **A causa:** o Safari, ao reencodar a imagem no canvas, grava um segmento APP1/Exif
   próprio no JPEG de saída. O `temMetadados` achava esse Exif e o `prepararImagem` recusava o
   envio. O Exif é do encoder do Safari, não da foto: os metadados da original já tinham se
   perdido no canvas, que só carrega pixels.
@@ -3698,13 +3698,12 @@ A análise por print não funcionava no iPhone: a imagem era recusada antes de s
   e os auxiliares `png()` e `webp()` do teste ganharam o mesmo tipo que o `jpeg()` já tinha.
 - **Conferência:** frontend com lint, `tsc --noEmit` e 212 testes (eram 204); cobertura geral de
   60,7% e `imagem.ts` em 95,8%. O backend e a infra não mudaram.
-- **Não verificado:** nenhum teste em iPhone de verdade. A prova é com um canvas falso, que
-  valida a remoção, mas não confirma que o Exif do Safari era a causa. Só o teste no aparelho,
-  depois do deploy, fecha isso.
+- **Teste no iPhone:** feito no aparelho em 10/12/2026, depois do deploy, e funcionou: o print é
+  aceito e a análise vai até o resultado. Até ali a prova era só com um canvas falso, que valida
+  a remoção, mas não a causa. O teste no aparelho confirmou a causa.
 - **Limite que fica:** a limpeza no navegador só remonta JPEG e só tira os segmentos APPn. A
   segunda barreira continua sendo o reencode do Pillow no backend.
 - **Documentos:** adendo de 10/12/2026 no `docs/adr/ADR-0023-analise-de-print.md`, com o item 5
   da decisão atualizado para o fluxo novo (o canvas reencoda, `semMetadados` limpa,
   `temMetadados` confere) e uma nota na limitação do perfil ICC do Edge, que agora sai já no
   navegador.
-- **Pendente:** o teste no iPhone, depois do deploy.

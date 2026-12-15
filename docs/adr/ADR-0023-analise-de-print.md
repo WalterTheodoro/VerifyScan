@@ -274,7 +274,7 @@ foi salva no seu histórico por 7 dias…"), que confirma o que acabou de aconte
 sair do navegador, com "Não conseguimos tirar os dados escondidos desta imagem, então ela não
 foi enviada".
 
-**Causa apontada.** O Safari do iPhone grava um segmento APP1/Exif próprio no JPEG que sai do
+**Causa.** O Safari do iPhone grava um segmento APP1/Exif próprio no JPEG que sai do
 canvas. O `temMetadados` achava esse EXIF, e o `prepararImagem` recusava o envio. Esse EXIF é do
 encoder, não da foto: os metadados da original já se perdem no canvas, que só carrega pixels.
 Recusar, ali, não protegia ninguém e bloqueava o print no aparelho.
@@ -308,5 +308,6 @@ vale também para quem chama a API direto.
 - Testes em `frontend/app/_lib/imagem.test.ts`: o EXIF com GPS e o XMP saem; o JPEG só com JFIF
   sai com os mesmos bytes; nada muda a partir do SOS; PNG, WebP e bytes truncados ou malformados
   passam intactos; e a recusa continua quando sobra metadado.
-- **Não verificado: em iPhone de verdade.** Os testes usam um canvas falso. Provam a remoção,
-  não que o EXIF do Safari era a causa. Só o teste no aparelho, depois do deploy, fecha isso.
+- **Confirmado no iPhone, em 10/12/2026.** Depois do deploy, o print foi aceito no aparelho e a
+  análise foi até o resultado. Os testes automáticos usam um canvas falso e provam só a remoção;
+  a causa, quem confirmou foi o teste no aparelho.
