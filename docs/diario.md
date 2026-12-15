@@ -3672,7 +3672,7 @@ A análise por print não funcionava no iPhone: a imagem era recusada antes de s
 
 - **O sintoma:** o aviso na tela era "Não conseguimos tirar os dados escondidos desta imagem,
   então ela não foi enviada".
-- **A causa apontada:** o Safari, ao reencodar a imagem no canvas, grava um segmento APP1/Exif
+- **A causa:** o Safari, ao reencodar a imagem no canvas, grava um segmento APP1/Exif
   próprio no JPEG de saída. O `temMetadados` achava esse Exif e o `prepararImagem` recusava o
   envio. O Exif é do encoder do Safari, não da foto: os metadados da original já tinham se
   perdido no canvas, que só carrega pixels.
@@ -3698,13 +3698,36 @@ A análise por print não funcionava no iPhone: a imagem era recusada antes de s
   e os auxiliares `png()` e `webp()` do teste ganharam o mesmo tipo que o `jpeg()` já tinha.
 - **Conferência:** frontend com lint, `tsc --noEmit` e 212 testes (eram 204); cobertura geral de
   60,7% e `imagem.ts` em 95,8%. O backend e a infra não mudaram.
-- **Não verificado:** nenhum teste em iPhone de verdade. A prova é com um canvas falso, que
-  valida a remoção, mas não confirma que o Exif do Safari era a causa. Só o teste no aparelho,
-  depois do deploy, fecha isso.
+- **Teste no iPhone:** feito no aparelho em 10/12/2026, depois do deploy, e funcionou: o print é
+  aceito e a análise vai até o resultado. Até ali a prova era só com um canvas falso, que valida
+  a remoção, mas não a causa. O teste no aparelho confirmou a causa.
 - **Limite que fica:** a limpeza no navegador só remonta JPEG e só tira os segmentos APPn. A
   segunda barreira continua sendo o reencode do Pillow no backend.
 - **Documentos:** adendo de 10/12/2026 no `docs/adr/ADR-0023-analise-de-print.md`, com o item 5
   da decisão atualizado para o fluxo novo (o canvas reencoda, `semMetadados` limpa,
   `temMetadados` confere) e uma nota na limitação do perfil ICC do Edge, que agora sai já no
   navegador.
-- **Pendente:** o teste no iPhone, depois do deploy.
+
+## 2026-12-15 — Cotas elevadas em produção para o Demo Day
+
+O Demo Day é hoje e amanhã (15 e 16/12/2026). No evento, a sala inteira sai por um IP só, e a
+cota sem conta, de 3 por dia, acabaria nas três primeiras análises de qualquer visitante.
+
+- **O que mudou:** só o `infra/compose.yml`. No serviço `backend`, três variáveis, com o
+  comentário de que são temporárias: `IA_COTA_SEM_CONTA: "100"`, `IA_COTA_COM_CONTA: "100"` e
+  `IA_TETO_GASTO_DIARIO_USD: "3.00"`.
+- **O que não mudou:** os padrões do `backend/app/core/config.py`, que continuam 3, 10 e 1.00. A
+  decisão registrada é a do adendo de 30/11; o que sobe é só o ambiente de produção, durante o
+  evento. Nenhum código mudou: os três valores cabem nos `le=` que já existiam (200, 500 e 20),
+  deixados com folga para este dia.
+- **Custo:** quem segura o gasto continua sendo o teto global, agora em US$ 3 por dia. Pelo custo
+  médio do ADR-0023, são cerca de 2 380 prints ou 6 970 textos.
+- **Conferência:** o `docker compose config`, com o `infra/compose.yml` e o ambiente do teste da
+  cadeia de IP, mostra as três variáveis no backend; o `Settings`, carregado com os três
+  valores, aceita e devolve 100, 100 e 3.00. O teste da cadeia de IP do CI não depende da cota
+  da IA (roda com ela desligada e mede o limite de contas novas por IP). As suítes não rodaram:
+  nenhum código mudou.
+- **Não verificado:** os valores novos em produção, depois do deploy.
+- **Documentos:** adendo de 15/12/2026 no ADR-0024.
+- **Pendente:** depois do Demo Day (a partir de 17/12/2026), tirar as três variáveis do
+  `infra/compose.yml` e publicar, para as cotas e o teto voltarem a 3, 10 e 1.00.
